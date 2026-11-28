@@ -3,8 +3,9 @@
 Multi-tenant ad performance analytics for agencies: import campaign data from mock Google and Meta
 APIs, trust it after corrections, and analyse it without ever seeing another agency's numbers.
 
-This repository follows `docs/SPEC.md` milestone by milestone. **Only M1 is complete.** M0 is partial and
-the backend is not scaffolded yet — see [Status](#status) and `docs/DECISIONS.md`.
+This repository follows `docs/SPEC.md` milestone by milestone. **M1 (frontend) and M2 (security) are
+complete**; the API serves authentication, role policies and one tenant-scoped read, and every report
+endpoint still comes from the mock API until M3 and M4 — see [Status](#status) and `docs/DECISIONS.md`.
 
 ## Quick start (frontend, M1)
 
@@ -28,6 +29,37 @@ needed. Demo accounts share the password `AdLedger!2026`:
 Role differences are visible immediately: a Viewer has no **Export CSV**, no **Sync** and no **Assistant**.
 
 Mock scenarios, development only: append `?mock=empty`, `?mock=error` or `?mock=slow` to any page URL.
+
+## Quick start (backend, M2)
+
+Requirements: the .NET 10 SDK and a running Docker daemon. This machine has no system-wide SDK, so one is
+installed into `.dotnet/` (git-ignored) with Microsoft's `dotnet-install` script; use `./.dotnet/dotnet` or
+put it on `PATH`.
+
+```bash
+cp .env.example .env            # then set MSSQL_SA_PASSWORD and SQL_APP_PASSWORD
+docker compose up -d sqlserver  # SQL Server 2022 Developer
+./.dotnet/dotnet run --project src/AdLedger.Migrator   # create schema, RLS, seed
+./.dotnet/dotnet run --project src/AdLedger.Api --urls http://127.0.0.1:8080
+```
+
+The seed creates two tenants with the **same external campaign ids** so isolation can be proven:
+
+| Email | Role | Tenant |
+| --- | --- | --- |
+| admin@northwind.test | Admin | Northwind Media |
+| analyst@northwind.test | Analyst | Northwind Media |
+| viewer@northwind.test | Viewer | Northwind Media |
+| admin@bluepeak.test | Admin | Bluepeak Agency |
+
+The password of every seeded account is `SEED_PASSWORD` from `.env` (`AdLedger!2026` in the example).
+Endpoints live now: `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`,
+`GET /api/v1/campaigns/{id}`, `/health/live`, `/health/ready` and Swagger UI in development.
+
+```bash
+./.dotnet/dotnet build AdLedger.slnx
+./.dotnet/dotnet test AdLedger.slnx   # starts its own SQL Server container through Testcontainers
+```
 
 ## Architecture (target)
 
@@ -53,6 +85,13 @@ adledger/
   docs/ SPEC.md DECISIONS.md
   contracts/openapi.yaml the API contract (16 paths, M1)
   fixtures/              deterministic dataset generator + output
+  src/AdLedger.Api/      ASP.NET Core API: cookie auth, role policies, rate limits, JSON logs
+  src/AdLedger.Core/     role and user model, password hashing
+  src/AdLedger.Data/     Dapper repositories, tenant-aware connection factory, DbUp scripts, seeder
+  src/AdLedger.Migrator/ creates the database, applies scripts, seeds both tenants
+  tests/AdLedger.Specs/  Reqnroll BDD against a Testcontainers SQL Server
+  tests/AdLedger.UnitTests/ hashing, roles, token and policy units
+  global.json            opts `dotnet test` into Microsoft.Testing.Platform (xunit v3)
   observability/logstash/pipeline/logstash.conf
   web/                   Vue 3 + TypeScript + Vite + Pinia + Element Plus + ECharts + MSW
     src/{pages,components,stores,api,mocks,styles}
@@ -86,9 +125,10 @@ adledger/
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M0 Scaffold | **Partial** | Docs, contract, Compose file, CI skeleton written. `docker compose up` not verified (Docker daemon not running); .NET projects not created (no .NET SDK installed) |
+| M0 Scaffold | **Partial** | Docs, contract, Compose file, CI (web + backend jobs) written. SQL Server container is healthy; `redis` cannot publish host port 6379 because another project on this machine already holds it (see D8). CI has still never executed |
 | M1 Frontend | **Complete** | `npm run gate` passes; Playwright captures at 1440 and 390 px; UI awaiting your approval |
-| M2–M7 | Not started | Blocked on M1 approval and the missing .NET 10 SDK / Docker daemon |
+| M2 Security | **Complete** | Schema + RLS migrations, two-tenant seed, cookie auth with hashed passwords, server-side role policies, rate limiting, correlation IDs. `dotnet test AdLedger.slnx`: 30 tests passed |
+| M3–M7 | Not started | M3 (ingestion, merge procedure, worker) is next |
 
 ### Gate results for M1 (run 2026-11-28 on Windows, Node 24.11.1)
 
@@ -104,10 +144,29 @@ npx playwright test     -> 4 passed (desktop 1440 + mobile 390), including role 
 
 Screenshots are real captures: `web/screenshots/desktop-1440/` and `web/screenshots/mobile-390/`.
 
+### Gate results for M2 (run 2026-11-28 on Windows, .NET SDK 10.0.404, SQL Server 2022 in Docker)
+
+```
+dotnet build AdLedger.slnx  -> Build succeeded
+./.dotnet/dotnet run --project src/AdLedger.Migrator
+  -> Upgrade successful, Applied 3 script(s)
+  -> Seeded tenants=2 users=4 sources=4 campaigns=12 ads=48
+.
+  -> total: 30, failed: 0, succeeded: 30
+curl http://127.0.0.1:8080/health/live  -> 200
+POST /api/v1/auth/login without X-Requested-With -> 400
+POST /api/v1/auth/login (analyst)      -> 200, HttpOnly cookie set
+GET  /api/v1/auth/me                   -> {"email":"analyst@northwind.test","role":"Analyst","tenantName":"Northwind Media"}
+POST /api/v1/auth/logout               -> 204, then GET /auth/me -> 401
+GET  /api/v1/campaigns/1  (own)        -> 200
+GET  /api/v1/campaigns/7  (Bluepeak)   -> 404 + resource_not_visible warning in the JSON log
+GET  /api/v1/campaigns/1  (anonymous)  -> 401
+```
+
 ## Not built yet
 
-- The API, worker, migrator, mock publisher, Reqnroll specs and Python service (M2, M3, M5, M7).
-- SQL Server row-level security, the merge procedure and CSV export from SQL (M2, M4).
+- The worker, mock publisher and Python service (M3, M5, M7).
+- The merge procedure, ingestion flow and CSV export from SQL (M3, M4).
 - Redis caching, ELK/Kibana dashboards, benchmarks and image publishing (M4, M6).
 - Attribution, anomaly detection and the assistant are **demo data** on their pages, clearly labelled, as
   section 9 allows until M5 and M7.

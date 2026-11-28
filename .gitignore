@@ -15,3 +15,13 @@ screenshots/
 
 .tmp/
 screenshots/
+
+# local dotnet SDK installed per-user for this repo
+.dotnet/
+
+# Serilog output
+logs/
+
+# .NET build output
+bin/
+obj/

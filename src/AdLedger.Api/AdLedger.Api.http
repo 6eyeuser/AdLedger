@@ -1,0 +1,6 @@
+@AdLedger.Api_HostAddress = http://localhost:5063
+
+GET {{AdLedger.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

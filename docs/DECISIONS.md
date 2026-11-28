@@ -58,6 +58,29 @@ as a subdirectory. All paths below `adledger/` follow section 3 exactly.
 - The repository is initialised with git inside `adledger/` (the parent workspace folder holds an
   unrelated project), so the tree is tracked and `docs/BENCHMARKS.md` can be filled with measured runs later.
 
+## D8 — .NET 10 installed into the repo, and M2 security layer
+
+- No system-wide .NET SDK existed, so 10.0.404 was installed with Microsoft's `dotnet-install.ps1` into
+  `adledger/.dotnet/` (git-ignored, no admin rights, nothing outside the project changed). `global.json`
+  opts `dotnet test` into Microsoft.Testing.Platform, which xunit v3 requires on the .NET 10 SDK; it pins no
+  SDK version, so any 10.x SDK can still build.
+- M2 built: DbUp migrations (tables, `sec.fn_tenant` + `sec.TenantPolicy` with filter **and** block
+  predicates on every tenant-scoped table, `adledger_app` login with data/execute rights only), a seeder for
+  Northwind Media and Bluepeak Agency that reuses external campaign ids across tenants, cookie auth
+  (8 h JWT, HttpOnly, SameSite=Strict, Identity password hasher), server-side `CanExport`/`CanSync`/
+  `CanAssistant` policies, 5-per-minute login limit per IP with a 5-failure lockout, `X-Requested-With`
+  enforcement on state-changing requests, and correlation-ID JSON logs.
+- Two deliberate implementation notes. **RLS applies to the owner login too**, so the seeder sets
+  `SESSION_CONTEXT` for each tenant it writes and the seeded counts are read per tenant; a tenant-less count
+  correctly returns zero. **`MapInboundClaims = false`** is set on the JWT handler because the default
+  mapping rewrites the `email` claim to a WS-Federation URI and `/auth/me` returned empty strings — caught by
+  a BDD scenario that now asserts the profile body.
+- Only four endpoints of the contract exist so far: login, logout, me and `GET /campaigns/{id}`. The last one
+  exists because the M2 gate needs a cross-tenant read that returns 404; the report endpoints stay in M4.
+- `redis` could not start: host port 6379 is already published by another project's container on this
+  machine. The compose port was **not** changed silently — Redis is unused until M4, and the conflict is
+  recorded here.
+
 Measured on this machine on 2026-11-28:
 
 | Requirement | Spec | Found | Consequence |

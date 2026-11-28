@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AdLedger.Api/AdLedger.Api.csproj" />
+    <Project Path="src/AdLedger.Core/AdLedger.Core.csproj" />
+    <Project Path="src/AdLedger.Data/AdLedger.Data.csproj" />
+    <Project Path="src/AdLedger.Migrator/AdLedger.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AdLedger.Specs/AdLedger.Specs.csproj" />
+    <Project Path="tests/AdLedger.UnitTests/AdLedger.UnitTests.csproj" />
+  </Folder>
+</Solution>
