@@ -1,0 +1,139 @@
+@import '@fontsource-variable/inter/index.css';
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--al-page);
+  color: var(--al-text);
+  font-family: var(--al-font);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--al-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--al-primary-hover);
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--al-primary);
+  outline-offset: 2px;
+}
+
+button {
+  font-family: inherit;
+}
+
+.al-card {
+  background: var(--al-surface);
+  border: 1px solid var(--al-border);
+  border-radius: var(--al-radius-card);
+  box-shadow: var(--al-shadow-card);
+}
+
+.al-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.al-section-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.al-body {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.al-caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--al-muted);
+}
+
+.al-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.al-muted {
+  color: var(--al-muted);
+}
+
+.al-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.al-skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 12px;
+  background: var(--al-surface);
+  border: 1px solid var(--al-border);
+  border-radius: var(--al-radius-control);
+  transition: top var(--al-motion);
+}
+
+.al-skip-link:focus {
+  top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Element Plus trims: keep the app calm and dense. */
+.el-button {
+  transition: background-color var(--al-motion), border-color var(--al-motion), color var(--al-motion);
+}
+
+.el-skeleton__item {
+  background: linear-gradient(90deg, #eef1f7 25%, #f6f8fc 37%, #eef1f7 63%);
+  background-size: 400% 100%;
+}

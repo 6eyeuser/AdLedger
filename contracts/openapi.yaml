@@ -1,0 +1,929 @@
+openapi: 3.0.3
+info:
+  title: AdLedger API
+  version: 1.0.0
+  description: |
+    Contract for the AdLedger MVP. All paths below are served under the `/api/v1` prefix.
+    Common report filters are `from`, `to` (inclusive ISO dates, at most 366 days) and `publisher`.
+    `previous` is the equal-length period immediately before `from`.
+    Errors are RFC 7807 Problem Details.
+servers:
+  - url: /
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+  - name: dashboard
+  - name: campaigns
+  - name: data
+  - name: analytics
+  - name: assistant
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in; sets the HttpOnly session cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Clear the session cookie
+      responses:
+        '204':
+          description: Signed out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Current user, role and tenant
+      responses:
+        '200':
+          description: Signed-in user
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/summary:
+    get:
+      tags: [dashboard]
+      summary: Totals, previous period, daily series, publisher split, freshness, anomaly count
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - $ref: '#/components/parameters/publisher'
+      responses:
+        '200':
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/v1/dashboard/breakdown:
+    get:
+      tags: [dashboard]
+      summary: Spend share for a dimension
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - $ref: '#/components/parameters/publisher'
+        - name: by
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [device]
+      responses:
+        '200':
+          description: Breakdown items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Breakdown'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/histogram:
+    get:
+      tags: [dashboard]
+      summary: Ten equal-width bins of daily campaign spend
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - $ref: '#/components/parameters/publisher'
+      responses:
+        '200':
+          description: Histogram bins; counts sum to sampleSize
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Histogram'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/live:
+    get:
+      tags: [dashboard]
+      summary: Data version and activity for live polling (never cached)
+      responses:
+        '200':
+          description: Live state
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Live'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/campaigns:
+    get:
+      tags: [campaigns]
+      summary: Paged campaign report
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - $ref: '#/components/parameters/publisher'
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, impressions, clicks, ctr, spend, conversions, cpa, roas]
+            default: spend
+        - name: dir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Campaign page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/campaigns/export.csv:
+    get:
+      tags: [campaigns]
+      summary: Filtered campaign report as CSV (Admin, Analyst)
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - $ref: '#/components/parameters/publisher'
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, impressions, clicks, ctr, spend, conversions, cpa, roas]
+            default: spend
+        - name: dir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/campaigns/{id}:
+    get:
+      tags: [campaigns]
+      summary: Campaign detail with series, anomaly markers and ads
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: Campaign detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/sources:
+    get:
+      tags: [data]
+      summary: Connected publisher sources with last sync
+      responses:
+        '200':
+          description: Sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/sources/{id}/sync:
+    post:
+      tags: [data]
+      summary: Queue an ingestion batch (Admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+      responses:
+        '202':
+          description: Batch queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/batches:
+    get:
+      tags: [data]
+      summary: Paged ingestion batch history
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Batches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/anomalies:
+    get:
+      tags: [analytics]
+      summary: Flagged daily campaign spend
+      parameters:
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: Anomalies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnomalyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/attribution:
+    get:
+      tags: [analytics]
+      summary: Journey attribution for one model
+      parameters:
+        - name: model
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AttributionModel'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: Attribution result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: Analytics service is temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /api/v1/assistant/query:
+    post:
+      tags: [assistant]
+      summary: Turn a plain-English question into a validated report request (Admin, Analyst)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRequest'
+      responses:
+        '200':
+          description: Report, clarify or unsupported outcome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: adledger_session
+
+  parameters:
+    from:
+      name: from
+      in: query
+      required: false
+      schema: { type: string, format: date }
+      description: Inclusive start date (ISO). At most 366 days before `to`.
+    to:
+      name: to
+      in: query
+      required: false
+      schema: { type: string, format: date }
+      description: Inclusive end date (ISO).
+    publisher:
+      name: publisher
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Publisher'
+      description: Optional publisher filter; omit for both.
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Not signed in or token expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Role not allowed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Not found or not visible to this tenant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    TooManyRequests:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServerError:
+      description: Server error; `traceId` identifies the failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+  schemas:
+    Publisher:
+      type: string
+      enum: [google, meta]
+
+    Role:
+      type: string
+      enum: [Admin, Analyst, Viewer]
+
+    Metrics:
+      type: object
+      required: [impressions, clicks, spend, conversions, revenue]
+      properties:
+        impressions: { type: integer, format: int64, minimum: 0 }
+        clicks: { type: integer, format: int64, minimum: 0 }
+        spend: { type: number, minimum: 0 }
+        conversions: { type: integer, format: int64, minimum: 0 }
+        revenue: { type: number, minimum: 0 }
+
+    Totals:
+      allOf:
+        - $ref: '#/components/schemas/Metrics'
+        - type: object
+          required: [ctr, cpc, cpa, roas]
+          properties:
+            ctr: { type: number, minimum: 0, nullable: true, description: clicks / impressions as a 0..1 fraction }
+            cpc: { type: number, nullable: true, description: spend / clicks; null when clicks is 0 }
+            cpa: { type: number, nullable: true, description: spend / conversions; null when conversions is 0 }
+            roas: { type: number, nullable: true, description: revenue / spend; null when spend is 0 }
+
+    CampaignRow:
+      allOf:
+        - $ref: '#/components/schemas/Totals'
+        - type: object
+          required: [campaignId, name, publisher]
+          properties:
+            campaignId: { type: integer }
+            name: { type: string }
+            publisher:
+              $ref: '#/components/schemas/Publisher'
+
+    SeriesPoint:
+      allOf:
+        - $ref: '#/components/schemas/Metrics'
+        - type: object
+          required: [date]
+          properties:
+            date: { type: string, format: date }
+
+    PublisherPoint:
+      allOf:
+        - $ref: '#/components/schemas/Metrics'
+        - type: object
+          required: [publisher]
+          properties:
+            publisher:
+              $ref: '#/components/schemas/Publisher'
+
+    Freshness:
+      type: object
+      required: [publisher, lastSyncAt, status]
+      properties:
+        publisher:
+          $ref: '#/components/schemas/Publisher'
+        lastSyncAt: { type: string, format: date-time, nullable: true }
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed]
+
+    DashboardSummary:
+      type: object
+      required: [totals, previous, series, byPublisher, freshness, anomalyCount]
+      properties:
+        totals:
+          $ref: '#/components/schemas/Totals'
+        previous:
+          allOf:
+            - $ref: '#/components/schemas/Totals'
+          nullable: true
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeriesPoint'
+        byPublisher:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublisherPoint'
+        freshness:
+          type: array
+          items:
+            $ref: '#/components/schemas/Freshness'
+        anomalyCount: { type: integer, minimum: 0 }
+
+    BreakdownItem:
+      type: object
+      required: [label, spend, share]
+      properties:
+        label: { type: string }
+        spend: { type: number, minimum: 0 }
+        share: { type: number, minimum: 0, maximum: 1 }
+
+    Breakdown:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BreakdownItem'
+
+    HistogramBin:
+      type: object
+      required: [from, to, count]
+      properties:
+        from: { type: number }
+        to: { type: number }
+        count: { type: integer, minimum: 0 }
+
+    Histogram:
+      type: object
+      required: [bins, sampleSize]
+      properties:
+        bins:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistogramBin'
+        sampleSize: { type: integer, minimum: 0 }
+
+    Live:
+      type: object
+      required: [dataVersion, activeBatches, lastSyncAt]
+      properties:
+        dataVersion: { type: integer, format: int64 }
+        activeBatches: { type: integer, minimum: 0 }
+        lastSyncAt: { type: string, format: date-time, nullable: true }
+
+    CampaignList:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampaignRow'
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+
+    CampaignRef:
+      type: object
+      required: [campaignId, name, publisher]
+      properties:
+        campaignId: { type: integer }
+        name: { type: string }
+        publisher:
+          $ref: '#/components/schemas/Publisher'
+
+    AdRow:
+      allOf:
+        - $ref: '#/components/schemas/Totals'
+        - type: object
+          required: [adId, name]
+          properties:
+            adId: { type: integer }
+            name: { type: string }
+
+    AnomalyMarker:
+      type: object
+      required: [date, score, direction]
+      properties:
+        date: { type: string, format: date }
+        score: { type: number }
+        direction:
+          type: string
+          enum: [above, below]
+
+    CampaignDetail:
+      type: object
+      required: [campaign, totals, previous, series, anomalies, ads]
+      properties:
+        campaign:
+          $ref: '#/components/schemas/CampaignRef'
+        totals:
+          $ref: '#/components/schemas/Totals'
+        previous:
+          allOf:
+            - $ref: '#/components/schemas/Totals'
+          nullable: true
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeriesPoint'
+        anomalies:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnomalyMarker'
+        ads:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdRow'
+
+    Source:
+      type: object
+      required: [sourceId, publisher, externalAccountId, lastSyncAt, lastSyncStatus]
+      properties:
+        sourceId: { type: integer }
+        publisher:
+          $ref: '#/components/schemas/Publisher'
+        externalAccountId: { type: string }
+        lastSyncAt: { type: string, format: date-time, nullable: true }
+        lastSyncStatus:
+          type: string
+          enum: [queued, running, succeeded, failed]
+
+    SourceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+
+    SyncRequest:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+
+    SyncAccepted:
+      type: object
+      required: [batchId]
+      properties:
+        batchId: { type: string, format: uuid }
+
+    Batch:
+      type: object
+      required:
+        [
+          batchId,
+          sourceId,
+          publisher,
+          dateFrom,
+          dateTo,
+          status,
+          received,
+          inserted,
+          changed,
+          unchanged,
+          stale,
+          duplicate,
+          rejected,
+          error,
+          startedAt,
+          finishedAt,
+        ]
+      properties:
+        batchId: { type: string, format: uuid }
+        sourceId: { type: integer }
+        publisher:
+          $ref: '#/components/schemas/Publisher'
+        dateFrom: { type: string, format: date }
+        dateTo: { type: string, format: date }
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed]
+        received: { type: integer, minimum: 0 }
+        inserted: { type: integer, minimum: 0 }
+        changed: { type: integer, minimum: 0 }
+        unchanged: { type: integer, minimum: 0 }
+        stale: { type: integer, minimum: 0 }
+        duplicate: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        error: { type: string, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+
+    BatchList:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+
+    Anomaly:
+      type: object
+      required: [campaignId, campaignName, statDate, spend, median, mad, score, direction]
+      properties:
+        campaignId: { type: integer }
+        campaignName: { type: string }
+        statDate: { type: string, format: date }
+        spend: { type: number, minimum: 0 }
+        median: { type: number, minimum: 0 }
+        mad: { type: number, minimum: 0 }
+        score: { type: number }
+        direction:
+          type: string
+          enum: [above, below]
+
+    AnomalyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Anomaly'
+
+    AttributionModel:
+      type: string
+      enum: [first, last, linear, time-decay, shapley]
+
+    Channel:
+      type: string
+      enum: [google_search, meta_social, youtube, display, email]
+
+    ChannelShare:
+      type: object
+      required: [channel, conversions, value, share]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        conversions: { type: number }
+        value: { type: number }
+        share: { type: number, minimum: 0, maximum: 1 }
+
+    TouchBucket:
+      type: object
+      required: [label, count]
+      properties:
+        label: { type: string }
+        count: { type: integer, minimum: 0 }
+
+    Attribution:
+      type: object
+      required: [model, totalConversions, totalValue, unattributed, fallback, channels, touchHistogram]
+      properties:
+        model:
+          $ref: '#/components/schemas/AttributionModel'
+        totalConversions: { type: number }
+        totalValue: { type: number }
+        unattributed: { type: integer, minimum: 0 }
+        fallback: { type: boolean }
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelShare'
+        touchHistogram:
+          type: array
+          items:
+            $ref: '#/components/schemas/TouchBucket'
+
+    AssistantMetric:
+      type: string
+      enum: [impressions, clicks, spend, conversions, revenue, ctr, cpc, cpa, roas]
+
+    AssistantDimension:
+      type: string
+      enum: [campaign, publisher, date, device]
+
+    AssistantSpec:
+      type: object
+      required: [metrics, dimension, dateRange, publisher, sort, limit]
+      additionalProperties: false
+      properties:
+        metrics:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/AssistantMetric'
+        dimension:
+          $ref: '#/components/schemas/AssistantDimension'
+        dateRange:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        publisher:
+          allOf:
+            - $ref: '#/components/schemas/Publisher'
+          nullable: true
+        sort:
+          type: object
+          required: [metric, dir]
+          properties:
+            metric:
+              $ref: '#/components/schemas/AssistantMetric'
+            dir:
+              type: string
+              enum: [asc, desc]
+        limit: { type: integer, minimum: 1, maximum: 50 }
+
+    AssistantRequest:
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: { type: string, minLength: 1, maxLength: 500 }
+
+    AssistantOk:
+      type: object
+      required: [status, interpretation, spec, columns, rows]
+      properties:
+        status: { type: string, enum: [ok] }
+        interpretation: { type: string }
+        spec:
+          $ref: '#/components/schemas/AssistantSpec'
+        columns:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: {}
+
+    AssistantRefusal:
+      type: object
+      required: [status, message]
+      properties:
+        status: { type: string, enum: [clarify, unsupported] }
+        message: { type: string }
+
+    AssistantResponse:
+      oneOf:
+        - $ref: '#/components/schemas/AssistantOk'
+        - $ref: '#/components/schemas/AssistantRefusal'
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+
+    AppUser:
+      type: object
+      required: [email, role, tenantName]
+      properties:
+        email: { type: string, format: email }
+        role:
+          $ref: '#/components/schemas/Role'
+        tenantName: { type: string }
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail, traceId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        traceId: { type: string }

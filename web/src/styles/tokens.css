@@ -1,0 +1,64 @@
+/* AdLedger design tokens (spec section 7). Every component reads from these. */
+:root {
+  --al-page: #f5f7fb;
+  --al-surface: #ffffff;
+  --al-border: #e6e9f2;
+
+  --al-sidebar: #0f172a;
+  --al-sidebar-text: #cbd5e1;
+  --al-sidebar-active: #312e81;
+
+  --al-text: #0f172a;
+  --al-muted: #475569;
+
+  --al-primary: #4f46e5;
+  --al-primary-hover: #4338ca;
+  --al-tint: #eef2ff;
+
+  --al-success: #067647;
+  --al-warning: #b54708;
+  --al-danger: #b42318;
+
+  --al-chart-1: #4f46e5;
+  --al-chart-2: #0d9488;
+  --al-chart-3: #ea580c;
+  --al-chart-4: #db2777;
+  --al-chart-5: #64748b;
+
+  --al-radius-card: 12px;
+  --al-radius-control: 8px;
+  --al-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --al-shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --al-motion: 160ms ease-out;
+
+  --al-sidebar-width: 232px;
+  --al-topbar-height: 56px;
+  --al-content-max: 1440px;
+
+  --al-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Element Plus mapping */
+  --el-color-primary: var(--al-primary);
+  --el-color-primary-light-3: #7c74ee;
+  --el-color-primary-light-5: #a09aef;
+  --el-color-primary-light-7: #c5c1f5;
+  --el-color-primary-light-8: #d5d2f8;
+  --el-color-primary-light-9: var(--al-tint);
+  --el-color-primary-dark-2: var(--al-primary-hover);
+  --el-color-success: var(--al-success);
+  --el-color-warning: var(--al-warning);
+  --el-color-danger: var(--al-danger);
+  --el-color-error: var(--al-danger);
+  --el-text-color-primary: var(--al-text);
+  --el-text-color-regular: var(--al-muted);
+  --el-text-color-secondary: var(--al-muted);
+  --el-border-color: var(--al-border);
+  --el-border-color-light: var(--al-border);
+  --el-border-color-lighter: var(--al-border);
+  --el-border-radius-base: var(--al-radius-control);
+  --el-bg-color: var(--al-surface);
+  --el-bg-color-page: var(--al-page);
+  --el-fill-color-blank: var(--al-surface);
+  --el-font-family: var(--al-font);
+  --el-font-size-base: 14px;
+}

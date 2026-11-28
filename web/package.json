@@ -1,0 +1,55 @@
+{
+  "name": "adledger-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "generate:types": "openapi-typescript ../contracts/openapi.yaml -o src/api/schema.d.ts",
+    "contract:check": "node scripts/contract-check.mjs",
+    "fixtures": "node ../fixtures/generate-dataset.mjs",
+    "gate": "npm run contract:check && npm run lint && npm run typecheck && npm run test && vite build"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "2.3.2",
+    "@fontsource-variable/inter": "5.3.0",
+    "echarts": "6.1.0",
+    "element-plus": "2.14.9",
+    "msw": "3.0.8",
+    "openapi-fetch": "0.17.0",
+    "pinia": "4.1.0",
+    "vue": "3.5.46",
+    "vue-echarts": "8.3.2",
+    "vue-router": "5.5.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@vitejs/plugin-vue": "6.0.11",
+    "@vue/test-utils": "2.6.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-vue": "10.12.1",
+    "globals": "17.14.0",
+    "jsdom": "29.1.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "unplugin-auto-import": "21.1.0",
+    "unplugin-vue-components": "32.1.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.3.14",
+    "yaml": "2.9.1"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
+}

@@ -1,0 +1,151 @@
+# AdLedger
+
+Multi-tenant ad performance analytics for agencies: import campaign data from mock Google and Meta
+APIs, trust it after corrections, and analyse it without ever seeing another agency's numbers.
+
+This repository follows `docs/SPEC.md` milestone by milestone. **Only M1 is complete.** M0 is partial and
+the backend is not scaffolded yet — see [Status](#status) and `docs/DECISIONS.md`.
+
+## Quick start (frontend, M1)
+
+Requirements: Node 22+ (tested on 24.11.1).
+
+```bash
+cd web
+npm ci
+npm run dev          # http://127.0.0.1:5173
+```
+
+The app runs on mock data (`VITE_USE_MOCKS=true` in `web/.env.development`) through MSW, so no backend is
+needed. Demo accounts share the password `AdLedger!2026`:
+
+| Email | Role | Tenant |
+| --- | --- | --- |
+| admin@northwind.test | Admin | Northwind Media |
+| analyst@northwind.test | Analyst | Northwind Media |
+| viewer@northwind.test | Viewer | Northwind Media |
+
+Role differences are visible immediately: a Viewer has no **Export CSV**, no **Sync** and no **Assistant**.
+
+Mock scenarios, development only: append `?mock=empty`, `?mock=error` or `?mock=slow` to any page URL.
+
+## Architecture (target)
+
+```
+Browser (Vue) --/api--> C# API ------> SQL Server <------ C# Worker ------> Mock Publisher API
+                          |               (row-level
+                          |                security)
+                          +--> Redis          ^
+                          |                   |
+                          +--> Python service +--> Python service (attribution, parser)
+API, Worker, Python --> JSON logs --> Logstash --> Elasticsearch --> Kibana
+```
+
+Only C# touches the database. Python receives data, returns results, and is never exposed to the browser.
+
+Repository shape (as built so far):
+
+```
+adledger/
+  AGENTS.md              rules copied from spec section 1
+  README.md
+  compose.yaml           SQL Server, Redis, ELK (observability profile)
+  docs/ SPEC.md DECISIONS.md
+  contracts/openapi.yaml the API contract (16 paths, M1)
+  fixtures/              deterministic dataset generator + output
+  observability/logstash/pipeline/logstash.conf
+  web/                   Vue 3 + TypeScript + Vite + Pinia + Element Plus + ECharts + MSW
+    src/{pages,components,stores,api,mocks,styles}
+    tests/               Vitest
+    e2e/                 Playwright flow + page captures
+    scripts/contract-check.mjs
+```
+
+## What M1 contains
+
+- **Contract first.** `contracts/openapi.yaml` covers every endpoint the web app calls, including the
+  M1 additions `GET /dashboard/breakdown`, `GET /dashboard/histogram` and `GET /dashboard/live`.
+  `src/api/schema.d.ts` is generated from it, and `npm run contract:check` fails if the two drift.
+- **One typed client.** `openapi-fetch` + generated types. Pages never call `fetch`; they call Pinia
+  stores, which call `src/api/endpoints.ts`.
+- **Every screen and state.** Login, Overview, Campaigns, Campaign detail, Attribution, Anomalies, Data
+  sources, Assistant, plus loading, empty, error-with-Retry, 403, 404 and 429 handling.
+- **Deterministic mock data.** `fixtures/generate-dataset.mjs` (fixed seed) produces 90 days to
+  `DEMO_TODAY=2026-11-28`, 12 campaigns, 48 ads, 4,320 fact rows, 14 batches, journey attribution for five
+  models and spend anomalies computed with the spec's own MAD rule.
+- **Design system.** Navy sidebar, indigo accent, Inter, en-IN currency with `—` for null, tabular
+  figures, 12 px cards, 8 px controls, 160 ms motion with reduced-motion support, and the spec's palette
+  mapped onto Element Plus variables.
+- **Live behaviour.** A single poller hits `/dashboard/live` every 5 s, shows Live / Paused /
+  Reconnecting, pauses on a hidden tab, slows to 30 s after three failures, and refreshes charts in place
+  only when `dataVersion` changes.
+- **Accessibility.** Labelled inputs, visible focus, keyboard-operable table sorting and rows, a text
+  summary under every chart, and change direction written as an arrow plus a word.
+
+## Status
+
+| Milestone | State | Evidence |
+| --- | --- | --- |
+| M0 Scaffold | **Partial** | Docs, contract, Compose file, CI skeleton written. `docker compose up` not verified (Docker daemon not running); .NET projects not created (no .NET SDK installed) |
+| M1 Frontend | **Complete** | `npm run gate` passes; Playwright captures at 1440 and 390 px; UI awaiting your approval |
+| M2–M7 | Not started | Blocked on M1 approval and the missing .NET 10 SDK / Docker daemon |
+
+### Gate results for M1 (run 2026-11-28 on Windows, Node 24.11.1)
+
+```
+npm run contract:check  -> contract check passed: 16 required paths, types in sync with openapi.yaml
+npm run lint            -> 0 problems
+npm run typecheck       -> vue-tsc --noEmit, no errors
+npm run test            -> 10 files, 57 tests passed
+npx vite build          -> built successfully
+npx playwright test     -> 4 passed (desktop 1440 + mobile 390), including role checks and a
+                           no-horizontal-scroll assertion at 390 px
+```
+
+Screenshots are real captures: `web/screenshots/desktop-1440/` and `web/screenshots/mobile-390/`.
+
+## Not built yet
+
+- The API, worker, migrator, mock publisher, Reqnroll specs and Python service (M2, M3, M5, M7).
+- SQL Server row-level security, the merge procedure and CSV export from SQL (M2, M4).
+- Redis caching, ELK/Kibana dashboards, benchmarks and image publishing (M4, M6).
+- Attribution, anomaly detection and the assistant are **demo data** on their pages, clearly labelled, as
+  section 9 allows until M5 and M7.
+
+## Design trade-offs
+
+- **Shapley** is computed exactly over channel sets, so it is order-independent; with five channels there
+  are 32 sets, which the Python service can enumerate without approximation.
+- **Corrections** insert a new metric row and move a pointer rather than updating in place, so a restated
+  spend keeps history while totals stay correct. Replaying a batch changes nothing.
+- **Caching** keys include the tenant's `dataVersion`, so a corrected report can never be served from a
+  stale entry.
+- **Live updates** are a cheap version poll, not a websocket: one request per 5 s returns three small
+  fields, and charts refetch only when the version moves.
+
+## Known limitations
+
+- Frontend bundle is ~1.0 MB (Element Plus full import + ECharts). Acceptable for the MVP; if it matters,
+  switch Element Plus to per-component imports.
+- The M1 fixtures contain Northwind Media only. The seeded Bluepeak Agency tenant arrives with M2, where
+  tenant isolation is tested against SQL Server rather than mocks.
+- The stacked "Rows by action" chart needs six series but the palette defines five; a sixth muted tone is
+  used for "Rejected" (see `docs/DECISIONS.md`).
+
+## Demo script (3 minutes, once the backend lands)
+
+1. Sign in as `admin@northwind.test`; show Overview totals and freshness.
+2. Open Data sources, start a sync, watch the batch go queued → running → succeeded.
+3. Use the mock publisher admin endpoint to restate one campaign's spend.
+4. Return to Overview: spend and ROAS change, and the campaign trend shows the anomaly marker.
+5. Sign in as `viewer@bluepeak.test` and open the Northwind campaign URL: 404, with a
+   `resource_not_visible` warning in Kibana.
+6. Show one correlation ID across API and worker logs.
+
+Until M2–M6 exist, steps 2–6 are not demonstrable; only the UI flow on mock data is.
+
+## Credit
+
+The corrections design (insert a new metric row and move a pointer, keeping a clustered columnstore of
+facts) is a simplified version of the approach described in DeltaX's writing on columnstore fact tables.
+No DeltaX branding or code is used.
