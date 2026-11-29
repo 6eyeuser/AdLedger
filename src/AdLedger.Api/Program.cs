@@ -102,6 +102,7 @@ builder.Services.AddSingleton(sp => new ReportCache(
 
 builder.Services.AddSingleton<IPublisherFeed, UnavailablePublisherFeed>();
 builder.Services.AddSingleton(new TokenService(signingKey, issuer));
+builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddProblemDetails();
@@ -245,3 +246,4 @@ app.MapHealthChecks("/health/ready");
 app.Run();
 
 public partial class Program;
+
