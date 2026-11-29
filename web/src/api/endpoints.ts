@@ -1,4 +1,4 @@
-import { api, unwrap, unwrapResponse } from './client'
+﻿import { api, unwrap, unwrapResponse } from './client'
 import type {
   AnomalyList,
   AppUser,
@@ -111,7 +111,8 @@ export const endpoints = {
       params: { query: params },
       parseAs: 'blob',
     })
-    return unwrapResponse(result)
+    const res = await unwrapResponse(result)
+    return new Response(result.data as Blob, { status: res.status, headers: res.headers })
   },
 
   async sources(signal?: AbortSignal): Promise<SourceList> {
@@ -162,3 +163,4 @@ export const endpoints = {
     return unwrap(await api.POST('/api/v1/assistant/query', { body: { question } }))
   },
 }
+
