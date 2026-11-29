@@ -103,7 +103,7 @@ public sealed class AccessControlSteps
     {
         // A separate host with the production limit of five per minute, so the
         // other scenarios' sign-ins do not consume this window.
-        using var limited = new ApiFactory(SpecContext.Fixture.AppConnection, loginPerMinute: 5);
+        using var limited = new ApiFactory(SpecContext.Fixture.AppConnection, loginPerMinute: 5, captureLogs: false);
         using var client = limited.CreateClient();
 
         for (var attempt = 0; attempt < 6; attempt++)

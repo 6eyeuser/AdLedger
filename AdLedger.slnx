@@ -4,6 +4,8 @@
     <Project Path="src/AdLedger.Core/AdLedger.Core.csproj" />
     <Project Path="src/AdLedger.Data/AdLedger.Data.csproj" />
     <Project Path="src/AdLedger.Migrator/AdLedger.Migrator.csproj" />
+    <Project Path="src/AdLedger.MockPublisher/AdLedger.MockPublisher.csproj" />
+    <Project Path="src/AdLedger.Worker/AdLedger.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AdLedger.Specs/AdLedger.Specs.csproj" />

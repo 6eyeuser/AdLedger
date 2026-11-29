@@ -41,10 +41,13 @@ public sealed class TenantIsolationSteps
     }
 
     [Then(@"the response status is (.*)")]
-    public void ThenTheResponseStatusIs(int status)
+    public async Task ThenTheResponseStatusIs(int status)
     {
         Assert.NotNull(SpecContext.StatusCode);
-        Assert.Equal(status, (int)SpecContext.StatusCode!.Value);
+        var body = await SpecContext.BodyAsync();
+        Assert.True(
+            status == (int)SpecContext.StatusCode!.Value,
+            $"Expected status {status}, got {(int)SpecContext.StatusCode.Value}. Body: {body}");
     }
 
     [Then(@"a resource_not_visible warning is logged")]

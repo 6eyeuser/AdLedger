@@ -3,7 +3,9 @@ using System.Threading.RateLimiting;
 using AdLedger.Api.Auth;
 using AdLedger.Api.Health;
 using AdLedger.Api.Middleware;
+using AdLedger.Core.Ingestion;
 using AdLedger.Data;
+using AdLedger.Data.Ingestion;
 using AdLedger.Data.Repositories;
 using AdLedger.Data.Sql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -36,7 +38,12 @@ builder.Host.UseSerilog((context, _, logger) => logger
         Path.Combine("logs", "api-.json"),
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 7,
-        shared: true), writeToProviders: true);
+        shared: true),
+    // Do not take over Serilog's static logger: a second host in the same
+    // process (the specs build one to test the login limit) would otherwise
+    // close the first host's logger when it shuts down.
+    preserveStaticLogger: true,
+    writeToProviders: true);
 
 var rawConnection = builder.Configuration.GetConnectionString("App")
     ?? "Server=localhost,1433;Database=AdLedger;User Id=adledger_app;TrustServerCertificate=true;Encrypt=false";
@@ -80,6 +87,11 @@ builder.Services.AddSingleton<ITenantConnectionFactory>(new TenantConnectionFact
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<TenantRepository>();
 builder.Services.AddScoped<CampaignRepository>();
+builder.Services.AddScoped<IngestionRepository>();
+builder.Services.AddScoped<IngestionRunner>();
+
+// The API queues batches only; the worker holds the publisher adapters.
+builder.Services.AddSingleton<IPublisherFeed, UnavailablePublisherFeed>();
 builder.Services.AddSingleton(new TokenService(signingKey, issuer));
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<LoginThrottle>();
