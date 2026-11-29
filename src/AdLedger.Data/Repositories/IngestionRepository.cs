@@ -1,4 +1,4 @@
-using AdLedger.Data.Ingestion;
+﻿using AdLedger.Data.Ingestion;
 using AdLedger.Data.Sql;
 using Dapper;
 
@@ -108,7 +108,7 @@ public sealed class IngestionRepository(ITenantConnectionFactory tenantConnectio
     public async Task<IReadOnlyList<BatchWork>> ClaimableAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
-        var rows = await connection.QueryAsync<BatchWork>(new CommandDefinition(
+        var rows = await connection.QueryAsync<BatchWorkRow>(new CommandDefinition(
             """
             SELECT TOP (5) b.BatchId, b.TenantId, b.SourceId, s.Publisher, s.ExternalAccountId,
                    b.DateFrom, b.DateTo
@@ -119,6 +119,25 @@ public sealed class IngestionRepository(ITenantConnectionFactory tenantConnectio
             ORDER BY b.ReceivedAt;
             """,
             cancellationToken: cancellationToken));
-        return rows.ToList();
+        return rows.Select(r => new BatchWork(
+            r.BatchId,
+            r.TenantId,
+            r.SourceId,
+            r.Publisher,
+            r.ExternalAccountId,
+            DateOnly.FromDateTime(r.DateFrom),
+            DateOnly.FromDateTime(r.DateTo))).ToList();
+    }
+
+    private sealed class BatchWorkRow
+    {
+        public Guid BatchId { get; init; }
+        public int TenantId { get; init; }
+        public int SourceId { get; init; }
+        public string Publisher { get; init; } = string.Empty;
+        public string ExternalAccountId { get; init; } = string.Empty;
+        public DateTime DateFrom { get; init; }
+        public DateTime DateTo { get; init; }
     }
 }
+
