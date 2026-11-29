@@ -182,9 +182,13 @@ public sealed class AnalyticsController(
 
     private HttpClient CreateAnalyticsClient()
     {
-        var baseUrl = Environment.GetEnvironmentVariable("ANALYTICS_URL") ?? "http://127.0.0.1:8000";
+        var baseUrl = Environment.GetEnvironmentVariable("ANALYTICS_URL");
+        if (string.IsNullOrWhiteSpace(baseUrl) || baseUrl.Contains("://analytics:", StringComparison.OrdinalIgnoreCase))
+        {
+            baseUrl = "http://127.0.0.1:8000";
+        }
         var client = httpClientFactory.CreateClient("analytics");
-        client.BaseAddress = new Uri(baseUrl);
+        client.BaseAddress = new Uri(baseUrl.Trim().TrimEnd('/') + "/");
         client.Timeout = TimeSpan.FromSeconds(10);
         client.DefaultRequestHeaders.Remove("X-Correlation-ID");
         client.DefaultRequestHeaders.Add("X-Correlation-ID", HttpContext.TraceIdentifier);
@@ -234,3 +238,4 @@ public sealed class AnalyticsController(
 
     public sealed record AssistantQueryRequest(string Question);
 }
+

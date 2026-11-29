@@ -1,48 +1,49 @@
-/* AdLedger design tokens (spec section 7). Every component reads from these. */
+﻿/* AdLedger minimalist technical design tokens */
 :root {
-  --al-page: #f5f7fb;
+  --al-page: #fafafa;
   --al-surface: #ffffff;
-  --al-border: #e6e9f2;
+  --al-border: #e4e4e7;
+  --al-border-strong: #d4d4d8;
 
-  --al-sidebar: #0f172a;
-  --al-sidebar-text: #cbd5e1;
-  --al-sidebar-active: #312e81;
+  --al-sidebar: #111111;
+  --al-sidebar-text: #a1a1aa;
+  --al-sidebar-active: #1f1f23;
 
-  --al-text: #0f172a;
-  --al-muted: #475569;
+  --al-text: #111111;
+  --al-muted: #52525b;
 
-  --al-primary: #4f46e5;
-  --al-primary-hover: #4338ca;
-  --al-tint: #eef2ff;
+  --al-primary: #18181b;
+  --al-primary-hover: #27272a;
+  --al-tint: #f4f4f5;
 
-  --al-success: #067647;
-  --al-warning: #b54708;
-  --al-danger: #b42318;
+  --al-success: #15803d;
+  --al-warning: #a16207;
+  --al-danger: #b91c1c;
 
-  --al-chart-1: #4f46e5;
-  --al-chart-2: #0d9488;
-  --al-chart-3: #ea580c;
-  --al-chart-4: #db2777;
-  --al-chart-5: #64748b;
+  --al-chart-1: #18181b;
+  --al-chart-2: #0f766e;
+  --al-chart-3: #b45309;
+  --al-chart-4: #52525b;
+  --al-chart-5: #a1a1aa;
 
-  --al-radius-card: 12px;
-  --al-radius-control: 8px;
-  --al-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --al-shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.08);
-  --al-motion: 160ms ease-out;
+  --al-radius-card: 4px;
+  --al-radius-control: 2px;
+  --al-shadow-card: none;
+  --al-shadow-hover: none;
+  --al-motion: 120ms linear;
 
-  --al-sidebar-width: 232px;
-  --al-topbar-height: 56px;
+  --al-sidebar-width: 224px;
+  --al-topbar-height: 52px;
   --al-content-max: 1440px;
 
   --al-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Element Plus mapping */
   --el-color-primary: var(--al-primary);
-  --el-color-primary-light-3: #7c74ee;
-  --el-color-primary-light-5: #a09aef;
-  --el-color-primary-light-7: #c5c1f5;
-  --el-color-primary-light-8: #d5d2f8;
+  --el-color-primary-light-3: #3f3f46;
+  --el-color-primary-light-5: #52525b;
+  --el-color-primary-light-7: #a1a1aa;
+  --el-color-primary-light-8: #d4d4d8;
   --el-color-primary-light-9: var(--al-tint);
   --el-color-primary-dark-2: var(--al-primary-hover);
   --el-color-success: var(--al-success);

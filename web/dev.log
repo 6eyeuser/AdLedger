@@ -1,0 +1,20 @@
+
+> adledger-web@1.0.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v8.4.0[39m  [2mready in [0m[1m571[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m5173[22m/[39m
+[2m1:10:07 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AppShell.vue, /src/components/AppShell.vue?vue&type=style&index=0&scoped=2c2a4cbf&lang.css[22m
+[2m1:10:08 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mC:/Users/kartik/.config/freebuff-desktop/local-projects/365fc567-075d-4991-89df-3063ff367694/adledger/fixtures/dataset.json[22m
+[2m1:14:14 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/AttributionPage.vue[22m
+[2m1:16:09 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/OverviewPage.vue, /src/pages/CampaignsPage.vue, /src/pages/AttributionPage.vue, /src/pages/AnomaliesPage.vue, /src/pages/SourcesPage.vue, /src/pages/AssistantPage.vue, /src/pages/CampaignDetailPage.vue[22m
+[2m1:18:05 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/OverviewPage.vue, /src/pages/CampaignsPage.vue, /src/pages/AttributionPage.vue, /src/pages/AnomaliesPage.vue, /src/pages/SourcesPage.vue, /src/pages/AssistantPage.vue, /src/pages/CampaignDetailPage.vue[22m
+[2m1:40:12 am[22m [36m[1m[vite][22m[39m [32mvite.config.ts changed, restarting server...[39m
+[2m1:40:13 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m Re-optimizing dependencies because lockfile has changed
+[2m1:40:13 am[22m [36m[1m[vite][22m[39m server restarted.
+[2m1:40:14 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [optimizer] bundling dependencies...
+[2m1:40:15 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [optimizer] bundling dependencies...
+[2m1:41:40 am[22m [36m[1m[vite][22m[39m [32mvite.config.ts changed, restarting server...[39m
+[2m1:41:40 am[22m [36m[1m[vite][22m[39m server restarted.

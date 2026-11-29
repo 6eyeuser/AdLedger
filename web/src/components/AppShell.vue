@@ -28,18 +28,10 @@ const visibleNav = computed(() =>
   nav.filter((item) => auth.role !== null && item.roles.includes(auth.role)),
 )
 
-const roleBadge = computed<{ label: string; type: 'primary' | 'success' | 'info' } | null>(() => {
-  if (auth.role === 'Admin') return { label: 'Admin · Ops', type: 'primary' }
-  if (auth.role === 'Analyst') return { label: 'Analyst', type: 'success' }
-  if (auth.role === 'Viewer') return { label: 'Executive Read-Only', type: 'info' }
-  return null
-})
-
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdLedger')
 const simulated = import.meta.env.VITE_USE_MOCKS === 'true'
-const initial = computed(() => (auth.user?.email ?? '?').charAt(0).toUpperCase())
 const footerLabel = computed(() =>
-  simulated ? 'Mock mode · fixture data' : `Live SQL · v${live.dataVersion ?? 0}`,
+  simulated ? 'Mock mode · fixture data' : `SQL · v${live.dataVersion ?? 0}`,
 )
 
 onMounted(() => {
@@ -80,11 +72,8 @@ async function signOut(): Promise<void> {
 
     <aside class="sidebar" :class="{ 'sidebar--open': drawerOpen }" aria-label="Main navigation">
       <div class="sidebar__brand">
-        <span class="sidebar__mark" aria-hidden="true">AL</span>
-        <div>
-          <p class="sidebar__name">AdLedger</p>
-          <p class="sidebar__tagline">Media analytics</p>
-        </div>
+        <span class="sidebar__name">AdLedger</span>
+        <span class="sidebar__tagline">{{ auth.tenantName || 'Workspace' }}</span>
       </div>
 
       <nav class="sidebar__nav">
@@ -96,12 +85,12 @@ async function signOut(): Promise<void> {
           :class="{ 'sidebar__link--active': isActive(item.to) }"
           :aria-current="isActive(item.to) ? 'page' : undefined"
         >
-          <el-icon :size="16"><component :is="item.icon" /></el-icon>
+          <el-icon :size="15"><component :is="item.icon" /></el-icon>
           <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
 
-      <p class="sidebar__footer al-caption">{{ footerLabel }}</p>
+      <p class="sidebar__footer">{{ footerLabel }}</p>
     </aside>
 
     <div v-if="drawerOpen" class="backdrop" @click="drawerOpen = false" />
@@ -110,23 +99,17 @@ async function signOut(): Promise<void> {
       <header class="topbar">
         <div class="topbar__left">
           <el-button class="topbar__menu" text aria-label="Open navigation" @click="drawerOpen = true">
-            <el-icon :size="20"><Menu /></el-icon>
+            <el-icon :size="18"><Menu /></el-icon>
           </el-button>
-          <h2 class="topbar__title">{{ pageTitle }}</h2>
+          <h1 class="topbar__title">{{ pageTitle }}</h1>
         </div>
 
         <div class="topbar__right">
-          <span v-if="simulated" class="topbar__sim">
-            <el-tag size="small" type="info" effect="plain" round>Simulated data</el-tag>
-          </span>
-          <span v-if="roleBadge" class="topbar__role">
-            <el-tag size="small" :type="roleBadge.type" effect="light" round>{{ roleBadge.label }}</el-tag>
-          </span>
+          <span v-if="simulated" class="topbar__tag">Simulated</span>
+          <span v-if="auth.role" class="topbar__tag">{{ auth.role }}</span>
           <LiveBadge />
-          <span class="topbar__tenant al-caption">{{ auth.tenantName }}</span>
           <el-dropdown trigger="click">
             <button type="button" class="topbar__user" aria-label="User menu">
-              <span class="topbar__avatar" aria-hidden="true">{{ initial }}</span>
               <span class="topbar__email">{{ auth.user?.email }}</span>
             </button>
             <template #dropdown>
@@ -158,43 +141,36 @@ async function signOut(): Promise<void> {
   width: var(--al-sidebar-width);
   background: var(--al-sidebar);
   color: var(--al-sidebar-text);
+  border-right: 1px solid #27272a;
   display: flex;
   flex-direction: column;
-  padding: 20px 12px;
+  padding: 16px 10px;
   z-index: 30;
 }
 
 .sidebar__brand {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 8px 20px;
-}
-
-.sidebar__mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--al-sidebar-active);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 10px 16px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #27272a;
 }
 
 .sidebar__name {
   color: #ffffff;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: -0.01em;
 }
 
 .sidebar__tagline {
   font-size: 11px;
   line-height: 16px;
-  color: #94a3b8;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar__nav {
@@ -207,28 +183,31 @@ async function signOut(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 2px;
   color: var(--al-sidebar-text);
-  font-size: 14px;
+  font-size: 13px;
+  text-decoration: none;
   transition: background-color var(--al-motion), color var(--al-motion);
 }
 
 .sidebar__link:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  text-decoration: none;
+  background: #18181b;
+  color: #f4f4f5;
 }
 
 .sidebar__link--active {
   background: var(--al-sidebar-active);
   color: #ffffff;
+  font-weight: 500;
 }
 
 .sidebar__footer {
   margin-top: auto;
-  padding: 12px 12px 4px;
-  color: #64748b;
+  padding: 12px 10px 4px;
+  border-top: 1px solid #27272a;
+  font-size: 11px;
+  color: #71717a;
 }
 
 .main {
@@ -250,7 +229,6 @@ async function signOut(): Promise<void> {
   gap: 16px;
   background: var(--al-surface);
   border-bottom: 1px solid var(--al-border);
-  overflow: hidden;
 }
 
 .topbar__left,
@@ -268,47 +246,40 @@ async function signOut(): Promise<void> {
 .topbar__title {
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--al-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
 }
 
-.topbar__tenant {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.topbar__tag {
+  font-size: 11px;
+  color: var(--al-muted);
+  padding: 2px 6px;
+  border: 1px solid var(--al-border);
+  border-radius: 2px;
+  background: var(--al-page);
 }
 
 .topbar__user {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px 4px 4px;
+  padding: 4px 8px;
   border: 1px solid var(--al-border);
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--al-surface);
   cursor: pointer;
   color: var(--al-text);
-  font-size: 13px;
+  font-size: 12px;
 }
 
-.topbar__avatar {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--al-tint);
-  color: var(--al-primary);
-  font-size: 11px;
-  font-weight: 700;
+.topbar__user:hover {
+  border-color: var(--al-border-strong);
 }
 
 .topbar__email {
-  max-width: 180px;
+  max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -322,20 +293,19 @@ async function signOut(): Promise<void> {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(17, 17, 17, 0.35);
   z-index: 25;
 }
 
 @media (max-width: 1023px) {
   .topbar__email,
-  .topbar__tenant,
-  .topbar__role {
+  .topbar__tag {
     display: none;
   }
 }
@@ -355,32 +325,12 @@ async function signOut(): Promise<void> {
   }
 
   .topbar {
-    padding: 0 8px;
-    gap: 6px;
-  }
-
-  .topbar__left {
-    flex: 1;
-    min-width: 0;
-    gap: 6px;
-  }
-
-  .topbar__right {
-    gap: 6px;
-    flex: 0 0 auto;
-  }
-
-  .topbar__sim {
-    display: none;
+    padding: 0 12px;
+    gap: 8px;
   }
 
   .topbar__menu {
     display: inline-flex;
-  }
-
-  .topbar__user {
-    padding: 4px;
-    border-color: transparent;
   }
 
   .content {

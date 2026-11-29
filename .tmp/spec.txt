@@ -1,0 +1,238 @@
+AdLedger MVP: Build Specification Nov 28, 2026 · @Someone 1. How to use this spec Build one milestone at a time and do not start the next until its 
+gate in section 9 passes. This reduces retries; it cannot guarantee a first-try result. Export this doc as Markdown, save it as docs/SPEC.md in an 
+empty repository, and use the prompts in section 9. Rules for the coding agent (copy into AGENTS.md ): 1. docs/SPEC.md is the source of truth. If it 
+is wrong or ambiguous, stop and ask. Record approved changes in docs/DECISIONS.md . 2. Do only the current milestone. Add no features, services or 
+libraries outside this spec. 3. At scaffold time, choose the latest stable patch of each listed version, pin it and commit lock files. 4. Write tests 
+with the code. Never delete, skip or weaken a test to make it pass. 5. Finish each milestone by running every gate command and pasting the real 
+output. Say plainly what failed or was not run. 6. Never invent benchmark numbers, accuracy figures or screenshots. 7. Keep secrets in .env ; commit 
+only .env.example . 8. Commit in small steps. For you: the project earns its rating only if it runs, is tested, and you can explain it. Read the 
+merge procedure, the row-level security script and the attribution code line by line. 2. Product scope and requirements AdLedger lets ad agencies 
+import campaign data from mock Google and Meta APIs, trust it after corrections, and analyse it without seeing another agency's data. ID Feature Done 
+when Milestone F1 Login and roles Admin, Analyst and Viewer permissions are enforced by the API M2 AdLedger MVP: Build Specification Page 1 of 25 
+Behaviour is specified with Reqnroll (BDD), services talk over REST, and work is tracked on a GitHub Projects board in one-week sprints. Not in the 
+MVP: real ad accounts, tracking pixel, bidding, Kafka, Kubernetes, microservices beyond those listed, signup, billing, multiple currencies or time 
+zones, dark theme, and source-side row deletion. Fixed assumptions: currency is INR, dates are calendar dates without time-zone conversion, and demo 
+"today" is DEMO_TODAY=2026-11-28 . ID Feature Done when Milestone F2 Multi-tenancy SQL Server row-level security blocks cross-tenant reads and writes 
+M2 F3 Ingestion Both mock APIs load, with paging, retries and batch history M3 F4 Corrections Restated, duplicate, unchanged and stale rows give 
+correct totals M3 F5 Storage Rowstore dimensions, columnstore metrics, incremental daily rollup M3 F6 Reports Overview, campaign list, campaign 
+detail, CSV export M4 F7 Caching Redis caches reports and never serves an older data version M4 F8 Attribution First, last, linear, time-decay and 
+Shapley match hand-worked tests M5 F9 Anomalies Unusual daily spend is flagged with its reason M5 F10 Monitoring ELK shows ingestion status, errors 
+and API latency M6 F11 Delivery GitHub Actions tests and publishes images M0, M6 F12 Benchmarks Rowstore and columnstore compared with recorded 
+method and results M6 F13 Report assistant Plain-English questions become validated report requests M7 AdLedger MVP: Build Specification Page 2 of 25 
+3. Tech stack, architecture and repository The system is a C# API and worker over one SQL Server database, with a stateless Python service and a Vue 
+web app. Do not use PrimeVue 5: it ships under PrimeUI licence terms that depend on eligibility, and a licence key is required. Full package list 
+These are the approved libraries; test packages stay out of production images. Layer Choice Backend C#, .NET 10 LTS, ASP.NET Core Web API, Worker 
+Service Data access Dapper through one tenant-aware connection factory; DbUp for ordered SQL migrations Database SQL Server 2022 Developer container 
+Resilience Microsoft.Extensions.Http.Resilience Analytics Python 3.13, FastAPI, Pydantic v2 Web Vue 3.5, TypeScript, Vite, Vue Router, Pinia UI 
+Element Plus 2.x (MIT), ECharts with vue-echarts, Inter via Fontsource, MSW for mock data Cache Redis Monitoring Elasticsearch, Logstash, Kibana, all 
+on the same 9.x version Tests Reqnroll with xUnit v3, Testcontainers, pytest, Vitest, Playwright Delivery Docker Compose, GitHub Actions, GitHub 
+Container Registry AdLedger MVP: Build Specification Page 3 of 25 Part Packages and tools Used for API Microsoft.AspNetCore.Authentication.JwtBearer, 
+built-in rate limiter, FluentValidation, Swashbuckle.AspNetCore Auth, limits, validation, API docs Data Microsoft.Data.SqlClient, Dapper, 
+dbup-sqlserver, StackExchange.Redis SQL, bulk copy, migrations, cache Worker Microsoft.Extensions.Hosting, Microsoft.Extensions.Http.Resilience 
+Background jobs, retries .NET logging Serilog.AspNetCore, Serilog.Expressions, Serilog.Sinks.File JSON logs .NET tests Reqnroll.xunit.v3, xunit.v3, 
+Testcontainers.MsSql, Testcontainers.Redis, Microsoft.AspNetCore.Mvc.Testing BDD and integration tests Python fastapi, uvicorn, pydantic, httpx, 
+python-json- logger, pytest, ruff Analytics service, parser, logs, checks Web vue, vue-router, pinia, element-plus, @element- plus/icons-vue, 
+echarts, vue-echarts, @fontsource-variable/inter Interface and charts Web to API openapi-typescript, openapi-fetch, msw Typed client and mock data 
+Web checks vite, typescript, vue-tsc, eslint, vitest, @vue/test- utils, @playwright/test Build and tests Infrastructure Docker Compose, Nginx, SQL 
+Server, Redis, Logstash, Elasticsearch, Kibana, GitHub Actions Run, serve, monitor, deliver AdLedger MVP: Build Specification Page 4 of 25 Browser 
+(Vue) --/api--> C# API ------> SQL Server <------ C# Worker ------> Mock Publisher API | \ ^ | | \--> Redis (row-level | v security) v Python service 
+<------------------- Python service (attribution, parse) (anomalies) API, Worker, Python --> JSON log files --> Logstash --> Elasticsearch --> Kibana 
+Only C# touches the database. Python receives data, returns results and is not exposed to the browser. adledger/ AGENTS.md README.md .env.example 
+compose.yaml docs/ SPEC.md DECISIONS.md BENCHMARKS.md contracts/ openapi.yaml fixtures/ src/ AdLedger.Api/ AdLedger.Worker/ AdLedger.Core/ 
+AdLedger.Data/ AdLedger.Migrator/ AdLedger.MockPublisher/ analytics/ app/ tests/ web/ src/{pages,components,stores,api,mocks,styles}/ e2e/ tests/ 
+AdLedger.Specs/ AdLedger.UnitTests/ observability/ logstash/ kibana/ bench/ .github/workflows/ Ports: web 5173, API 8080, mock 8081, Python 8000 
+(internal), SQL 1433, Redis 6379, Elasticsearch 9200, Kibana 5601. ELK sits in the Compose profile observability . Plan for an x86-64 machine for the 
+SQL Server container, and ideally 16 GB RAM with ELK. 4. Data model, tenancy and ingestion Corrections insert a new metric row and move a pointer, a 
+simplified version of the design in DeltaX's columnstore post. Credit it in the README and do not use DeltaX branding. Tables Every table except 
+Tenant and AppUser has TenantId int not null . "Metrics" means Impressions bigint, Clicks bigint, Spend decimal(18,4), Conversions bigint, Revenue 
+decimal(18,4) , all not null and non-negative. AdLedger MVP: Build Specification Page 5 of 25 Table Columns and keys Tenant TenantId, Name, 
+DataVersion bigint AppUser UserId, TenantId, Email unique, PasswordHash, Role DataSource SourceId, TenantId, Publisher (google, meta), 
+ExternalAccountId, LastSyncAt, LastSyncStatus Campaign CampaignId, TenantId, SourceId, ExternalId, Name; unique (TenantId, SourceId, ExternalId) Ad 
+AdId, TenantId, CampaignId, ExternalId, Name; unique (TenantId, CampaignId, ExternalId) IngestBatch BatchId guid, TenantId, SourceId, DateFrom, 
+DateTo, Status (queued, running, succeeded, failed), Received, Inserted, Changed, Unchanged, Stale, Duplicate, Rejected, Error, StartedAt, FinishedAt 
+StageAdFact BatchId, TenantId, RowNo, AdId, StatDate, Device tinyint, Metrics, SourceUpdatedAt datetime2(3), MetricHash binary(32), Action char(1), 
+NewMetricId FactDimension DimId identity, TenantId, StatDate, AdId, Device, MetricHash, MetricId, SourceUpdatedAt; unique (TenantId, AdId, StatDate, 
+Device); indexes (TenantId, StatDate) include (AdId, MetricId) and (TenantId, MetricId) FactMetric MetricId from sequence, TenantId, Metrics; 
+clustered columnstore; unique nonclustered MetricId CampaignDaily TenantId, CampaignId, StatDate, Metrics; primary key on the first three Anomaly 
+TenantId, CampaignId, StatDate, Spend, Median, Mad, Score, DetectedAt; unique per campaign and date AdLedger MVP: Build Specification Page 6 of 25 
+Parent-child foreign keys include TenantId , for example Ad (TenantId, CampaignId) references Campaign. Device: 1 desktop, 2 mobile, 3 tablet. Tenant 
+isolation CREATE SCHEMA sec; GO CREATE FUNCTION sec.fn_tenant(@TenantId int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS allowed WHERE 
+@TenantId = CAST(SESSION_CONTEXT(N'TenantId') AS int); GO CREATE SECURITY POLICY sec.TenantPolicy ADD FILTER PREDICATE sec.fn_tenant(TenantId) ON 
+dbo.Campaign, ADD BLOCK PREDICATE sec.fn_tenant(TenantId) ON dbo.Campaign WITH (STATE = ON); -- add both predicates for every table that has 
+TenantId, except AppUser ITenantConnectionFactory opens every connection and runs sp_set_session_context N'TenantId', @id, @read_only = 1 . The API 
+takes the tenant only from the signed token, never from a query, body or header. The worker and seeder process one tenant per connection; the worker 
+lists tenant IDs from Tenant, then polls, schedules and cleans up for each. The app logs in as adledger_app (data and execute rights only). The 
+migrator uses a separate owner login. With no tenant set, queries return no rows. Ingestion flow 1. The scheduler (every 15 minutes, last 7 days) or 
+an Admin creates a queued batch. Initial backfill is 90 days. Both ranges end on DEMO_TODAY. Table Columns and keys JourneyEvent TenantId, EventId 
+guid, VisitorId, EventType (touch, conversion), Channel, OccurredAt, Value; primary key (TenantId, EventId) AdLedger MVP: Build Specification Page 7 
+of 25 2. The worker polls every 5 seconds, claims a batch atomically, and reads all pages. Retry 429, 5xx and timeouts 3 times with exponential 
+backoff and jitter, honouring Retry- After . 3. Adapters map both publisher formats to one record. Reject negative or unparsable rows, count them and 
+log why. 4. Upsert campaigns and ads, then bulk copy rows into StageAdFact . 5. Run usp_MergeAdFacts @BatchId with SET XACT_ABORT ON in one 
+transaction. 6. On final failure mark the batch failed with the error. Retry creates a new batch. Requeue batches stuck in running for 10 minutes. 
+Merge procedure 1. Take an exclusive transaction sp_getapplock for the tenant. 2. Within the batch, keep the newest row per (AdId, StatDate, Device), 
+using RowNo to break ties; mark others D . 3. Set MetricHash = HASHBYTES('SHA2_256', CONCAT_WS('|', Impressions, Clicks, Spend, Conversions, 
+Revenue)) . 4. Classify: I no current dimension row; S source time older than current; U same hash; C otherwise. 5. Assign sequence IDs to I and C , 
+and insert their metrics. 6. Insert dimensions for I . Repoint dimensions for C . For U , only advance the source time. 7. Recompute CampaignDaily 
+for affected campaign-date pairs from current pointers. 8. If any I or C , increment DataVersion . Save counts, delete staged rows, commit. Replaying 
+a batch changes no totals. A cleanup job deletes unreferenced metric rows older than 1 hour in small batches; a maintenance script reorganizes the 
+columnstore index using the owner login. 5. API contracts, mock data and security contracts/openapi.yaml is written in M1 and both frontend fixtures 
+and backend tests must conform to it. AdLedger MVP: Build Specification Page 8 of 25 Common filters: from , to (inclusive, ISO dates, at most 366 
+days), publisher . Campaign list adds search, sort, dir, page, pageSize (maximum 100; sort values whitelisted). previous is the equal-length period 
+just before from . Totals are impressions, clicks, spend, conversions, revenue, ctr, cpc, cpa, roas . CTR = clicks / impressions (a 0 to 1 fraction), 
+CPC = spend / clicks, CPA = spend / conversions, ROAS = revenue / spend. A zero denominator gives null . Compute ratios from summed values. Errors 
+use Problem Details: {type, title, status, detail, traceId} . Use 400, 401, 403, 404, 429 and 500. Endpoint (under /api/v1) Result Roles POST 
+/auth/login, POST /auth/logout, GET /auth/me {email, role, tenantName} Public login; others signed in GET /dashboard/summary totals, previous, 
+series, byPublisher, freshness, anomalyCount All GET /campaigns {items, page, pageSize, total} All GET /campaigns/{id} campaign, totals, series, ads; 
+404 if not visible All GET /campaigns/export.csv filtered CSV Admin, Analyst GET /sources, GET /batches sources; paged batch history All POST 
+/sources/{id}/sync body {from, to} ; 202 {batchId} Admin GET /anomalies {items} All GET /attribution?model= {model, totalConversions, totalValue, 
+unattributed, fallback, channels:[{channel, conversions, value, share}]} All POST /assistant/query body {question} ; see section 6 Admin, Analyst 
+AdLedger MVP: Build Specification Page 9 of 25 /health/live and /health/ready sit outside /api/v1 . Swagger UI is enabled in development. 
+{"campaignId": 12, "name": "Diwali Search", "publisher": "google", "impressions": 120000, "clicks": 3600, "spend": 45000.00, "conversions": 180, 
+"revenue": 162000.00, "ctr": 0.03, "cpc": 12.50, "cpa": 250.00, "roas": 3.6} Mock publisher API Google devices are uppercase and costMicros / 
+1,000,000 gives spend; Meta devices are lowercase. Data is deterministic from a fixed seed. Page size is 500. The admin endpoint exists only in 
+development. Seed: tenants Northwind Media (accounts g-100, m-100) and Bluepeak Agency (g-200, m- 200). Each account has 6 campaigns, 4 ads each, 3 
+devices and 90 days. Reuse external campaign IDs across tenants to test isolation. Users: admin@ , analyst@ , viewer@northwind.test and 
+admin@bluepeak.test ; password from SEED_PASSWORD . Seed about 20,000 journey events per tenant. Endpoint Shape GET /google/reports? 
+accountId&from&to&pageToken {rows:[{campaignId, campaignName, adId, adName, date, device, impressions, clicks, costMicros, conversions, 
+conversionValue, updatedAt}], nextPageToken} GET /meta/insights? account&since&until&after {data:[{campaign_id, campaign_name, ad_id, ad_name, 
+date_start, device_platform, impressions, clicks, spend, actions, action_values, updated_time}], paging:{after}} ; numbers except actions are strings 
+POST /admin/scenario {accountId, type, date, factor, count} with type restate, duplicate, stale, spike, fail or reset AdLedger MVP: Build 
+Specification Page 10 of 25 Security Passwords use the ASP.NET Core Identity password hasher. A signed JWT lives for 8 hours in an HttpOnly , 
+SameSite=Strict cookie ( Secure outside local use). Changing requests require header X-Requested-With: adledger . Web and API share an origin through 
+the Vite proxy or reverse proxy; no wildcard CORS. Rate limits: login 5 per minute per IP, API 100 per minute per user, assistant 10. All SQL is 
+parameterized. CSV cells starting with = , + , - or @ are prefixed with an apostrophe. A hidden resource returns 404 and logs resource_not_visible 
+with the caller's tenant and requested ID. Caching Key: al:{tenantId}:v{dataVersion}:{endpoint}:{sha256(sorted query)} , TTL 10 minutes, for summary, 
+campaign and attribution reads. Read DataVersion from SQL on each request. If Redis is down, log a warning and query SQL. 6. Attribution, anomalies 
+and report assistant Python does the calculations through POST /attribution , POST /anomalies , POST /parse and GET /health ; C# supplies 
+tenant-filtered input. Journeys and attribution Order each visitor's events by time. A conversion closes a journey containing touches since the 
+previous conversion, within 30 days. Touches that never convert form non-converting journeys. A conversion with no touch is reported as unattributed 
+. Date filters use conversion date, or last touch date for non-converting journeys. Channels: google_search, meta_social, youtube, display, email. 
+Model Credit rule First All to the first touch Last All to the last touch AdLedger MVP: Build Specification Page 11 of 25 For a channel set S, v(S) = 
+converting journeys divided by all journeys, counting only journeys whose channels are a subset of S. v(empty) = 0 , and an empty denominator gives 
+0. Apply the standard Shapley formula over all channels. Clip negative values to 0, normalize to shares, and multiply by attributed conversions and 
+value. If every share is 0, use linear and set fallback=true . This model is order-independent; say so in the UI. Test 1: only A: 10 journeys, 1 
+conversion. Only B: 10 and 2. Both: 10 and 3. Then v(A)=0.10, v(B)=0.20, v(A,B)=0.20. Shapley values are A=0.05 and B=0.15, so 6 conversions split 
+A=1.5 and B=4.5. Test 2: touches 14, 7 and 0 days before conversion get time-decay credits 1/7, 2/7 and 4/7. For every model, channel conversions 
+must sum to attributed conversions within 0.000001. Journey data is separate from ad metrics, so do not present the two conversion totals as 
+reconciled. Spend anomalies After a successful merge, check the last 7 days of each affected campaign. Baseline: data in the previous 14 days, at 
+least 10 points, excluding the checked day. score = 0.6745 * (spend - median) / MAD . Skip if MAD is 0. Flag when abs(score) >= 3.5 and abs(spend - 
+median) >= max(500, 0.3 * median) . Upsert flags, remove ones that no longer hold, then increment DataVersion if anything changed. Test: median 
+1,000, MAD 100, spend 2,000 gives score 6.745 and a flag. If Python is down, ingestion still succeeds; log the error and retry detection on the next 
+run. Attribution returns a clear temporary error. Report assistant The parser only produces this request; it never writes SQL or chooses a tenant. 
+Model Credit rule Linear Equal per touch Time-decay Weight 2^(-age_days / 7) , then normalize Shapley Exact, over channel sets, as below AdLedger 
+MVP: Build Specification Page 12 of 25 {"metrics": ["spend"], "dimension": "campaign", "dateRange": {"from": "2026-10-01", "to": "2026-10-31"}, 
+"publisher": null, "sort": {"metric": "spend", "dir": "desc"}, "limit": 5} Allowed: 1 to 5 of the nine total metrics; dimension campaign, publisher, 
+date or device; limit 1 to 50. Reject unknown fields. C# validates the request and builds SQL from whitelisted fragments with parameters. Response: 
+{status: "ok", interpretation, spec, columns, rows} , or {status: "clarify" | "unsupported", message} . If "top" has no metric, use spend and say so 
+in interpretation . PARSER=rules (default) covers documented patterns without a key. PARSER=llm uses LLM_API_KEY and LLM_MODEL with schema-validated 
+output. Show "AI" in the UI only in LLM mode. Send the model only the question, date and allowed vocabulary, never report rows. Keep 50 labelled 
+questions, including ambiguous, unsupported and cross-tenant attempts. Publish exact-match accuracy for each parser actually run. Reuse text2sql- 
+agent code only where it fits this contract. 7. Frontend design Build a polished analytics app with a deep navy sidebar, a bright workspace, soft 
+cards and one indigo accent. Finish and approve it on mock data before backend work. Design tokens ( styles/tokens.css ) Token Value Page / surface / 
+border #F5F7FB / #FFFFFF / #E6E9F2 Sidebar / sidebar text / active item #0F172A / #CBD5E1 / #312E81 with white text Text / muted #0F172A / #475569 
+Primary / hover / tint #4F46E5 / #4338CA / #EEF2FF Success / warning / danger (text) #067647 / #B54708 / #B42318 Charts, in order #4F46E5, #0D9488, 
+#EA580C, #DB2777, #64748B AdLedger MVP: Build Specification Page 13 of 25 Map these to Element Plus CSS variables. Numbers use tabular figures and 
+are right- aligned. Use en-IN formatting, ₹, and "—" for null. Shell A 232 px sidebar (Overview, Campaigns, Attribution, Anomalies, Data sources, 
+Assistant), a 56 px top bar (page title, tenant name, user menu), content padding 24 px, maximum width 1440 px. Date range (7, 30, 90 days, custom; 
+default 30) and publisher filters sit under the title on report pages and persist in the URL. Attribution has no publisher filter; Anomalies, Sources 
+and Assistant have neither filter. Token Value Type Inter; title 24/32 semibold, section 16/24 semibold, body 14/20, caption 12/16, KPI 28/36 
+semibold Spacing, radius 4, 8, 12, 16, 24, 32 px; cards 12 px, controls 8 px Depth 1 px border; card shadow 0 1px 3px rgba(15,23,42,0.06); hover 0 
+8px 24px rgba(15,23,42,0.08) Motion 160 ms ease-out for hover and drawer; none when reduced motion is requested AdLedger MVP: Build Specification 
+Page 14 of 25 Screen mock-up Use this for layout; colours come from the token table above, including the navy sidebar. Pages Overview screen mock-up 
+Route Layout, top to bottom /login Centered 400 px card: product name, email, password, button, inline error /overview Four KPI cards (spend, 
+revenue, ROAS, conversions) with change; spend and revenue line chart (2/3) beside publisher bars (1/3); top 5 campaigns; freshness and anomaly strip 
+AdLedger MVP: Build Specification Page 15 of 25 Behaviour and quality Shared components: AppShell, PageHeader, FilterBar, KpiCard, ChartCard, 
+DataTable, StatusTag, StateBlock . Each data view has loading skeleton, empty, error with Retry, and success states. Cost-metric decreases are good; 
+show change with arrow and text, not colour alone. Spend change is neutral. No previous data shows "No comparison". Hide actions a role cannot use; 
+the API still enforces permission. At 1024 px charts stack. Below 768 px the sidebar becomes a drawer, KPI cards use one or two columns, and tables 
+scroll inside their cards. No page-level horizontal scroll at 390 px. Keyboard access, visible focus, labelled inputs, and a text summary for each 
+chart. Mock scenarios are selectable in development with ?mock=empty|error|slow . Playwright captures every page at 1440 and 390 px. The agent 
+inspects them for overflow, clipping and inconsistent spacing, fixes issues, then asks for your approval. Route Layout, top to bottom /campaigns 
+Search and Export; sortable table with name, publisher tag, impressions, clicks, CTR, spend, conversions, CPA, ROAS; pagination /campaigns/:id 
+Breadcrumb; KPI cards; trend chart with anomaly markers; ads table /attribution Model selector; plain explanation; channel bar chart; table with 
+conversions, value, share; unattributed count /anomalies Table with date, campaign, spend, usual median, score, direction; row opens campaign 
+/sources Source cards with last sync and status; Admin Sync button; batch table with row counts and expandable error; poll every 5 s while active 
+/assistant Question box, 4 example chips, interpretation line, result table, chart for date or category results, clarify and unsupported states 
+AdLedger MVP: Build Specification Page 16 of 25 Visual details KPI card: caption, large value, change pill with arrow and text, small sparkline from 
+the daily series, and a tinted icon square. Charts: 2 px smooth lines without overshoot, faint area fill under revenue, dashed horizontal grid, 
+shared tooltip, legend at top right, 320 px high. Tables: 48 px rows, sticky muted header, row hover tint, campaign name as a link, publisher as a 
+labelled tag. Login: split screen with a navy panel holding the product name and one sentence, and the form on the right; the panel hides below 768 
+px. Loading skeletons match the final layout so nothing jumps. Empty states use one icon, one sentence and one action. No stock photos, glass effects 
+or decorative gradients. Charts and live updates All charts use ECharts with real API data and update within about 5 seconds of a data change. Page 
+Chart Shows API source Milestone Overview Line and area Daily spend and revenue /dashboard/summary M4 Overview Bar Spend and revenue by publisher 
+/dashboard/summary M4 Overview Donut (pie) Spend share by device /dashboard/breakdown?by=device M4 Overview Histogram Distribution of daily campaign 
+spend /dashboard/histogram M4 Campaigns Horizontal bar Top 10 campaigns by spend /campaigns? sort=spend&dir=desc&pageSize=10 M4 AdLedger MVP: Build 
+Specification Page 17 of 25 New response fields (add to openapi.yaml ; common filters apply): GET /dashboard/breakdown?by=device returns 
+{items:[{label, spend, share}]} from FactDimension and FactMetric. GET /dashboard/histogram returns {bins:[{from, to, count}], sampleSize} from 
+CampaignDaily. Use 10 equal-width bins; the last includes the maximum. If all values match, return one bin. Counts sum to sampleSize . Page Chart 
+Shows API source Milestone Campaign detail Line with markers Daily trend and anomalies /campaigns/{id} M4, markers M5 Campaign detail Donut (pie) 
+Spend share by ad /campaigns/{id} M4 Attribution Bar and donut Channel conversions and share /attribution M5 Attribution Histogram Touches per 
+converting journey /attribution M5 Anomalies Scatter Flagged spend by date and score /anomalies M5 Data sources Stacked bar, live Rows by action for 
+the last 20 batches /batches?pageSize=20 M4 Assistant Line, bar or donut Date: line; category: bar; device share of one additive metric: donut 
+/assistant/query M7 AdLedger MVP: Build Specification Page 18 of 25 /attribution also returns touchHistogram:[{label, count}] with labels 1, 2, 3, 4, 
+5, 6+. GET /dashboard/live returns {dataVersion, activeBatches, lastSyncAt} , is never cached and allows all roles. Live behaviour The web app polls 
+/dashboard/live every 5 seconds and refetches charts only when dataVersion changes. Data sources also refetches batches while any are active. Pause 
+polling when the tab is hidden. After 3 failures show "Reconnecting" and slow to every 30 seconds. Show "Live", the last update time and a pause 
+button. Update charts in place without a loading flash. In development, LIVE_DEMO=true makes the worker restate today's mock data and queue a sync 
+every 20 seconds. Label the screen "Simulated data". Chart rules One shared BaseChart component handles resize, loading, empty, error, tooltips and a 
+text summary. Donuts have at most 5 slices; group the rest as "Other". Show labels and percentages. Histogram bars touch and axes name the range and 
+count. Bar axes start at zero. Place the device donut and spend histogram in a second row below the trend chart; stack them below 1024 px. Tests 
+check histogram counts, shares summing to 100% within rounding, and a chart changing after a simulated restatement. Connecting to the backend Every 
+screen calls the C# API through one typed client; pages never call fetch directly. Screen Pinia store API calls Data behind it Login, shell auth 
+/auth/login, /auth/me, /auth/logout AppUser, Tenant Overview dashboard /dashboard/summary, /campaigns? sort=spend&dir=desc&pageSize=5 CampaignDaily, 
+DataSource, Anomaly Campaigns campaigns /campaigns, /campaigns/export.csv Campaign, CampaignDaily AdLedger MVP: Build Specification Page 19 of 25 
+Paths above are under /api/v1 , and openapi.yaml includes that prefix. Each request flows: page → store → typed client → controller → service 
+→ tenant-aware repository → SQL Server or Redis. // web/vite.config.ts server: { proxy: { '/api': process.env.API_URL ?? 'http://localhost:8080' 
+} } // web/src/api/client.ts (schema.d.ts is generated from openapi.yaml) import createClient from 'openapi-fetch' import type { paths } from 
+'./schema' export const api = createClient<paths>({ credentials: 'same-origin', headers: { 'X-Requested-With': 'adledger' }, }) Summary response 
+shape: {"totals": {}, "previous": {}, "series": [{"date": "2026-11-28", "impressions": 0, "clicks": 0, "spend": 0, "conversions": 0, "revenue": 0}], 
+"byPublisher": [{"publisher": "google", "spend": 0, "revenue": 0}], "freshness": [{"publisher": "google", "lastSyncAt": null, "status": "queued"}], 
+"anomalyCount": 0} Screen Pinia store API calls Data behind it Campaign detail campaigns /campaigns/{id} CampaignDaily, Ad, FactDimension, 
+FactMetric, Anomaly Attribution attribution /attribution JourneyEvent, then Python Anomalies anomalies /anomalies Anomaly Data sources sources 
+/sources, /batches, /sources/{id}/sync DataSource, IngestBatch, then worker Assistant assistant /assistant/query Python parser, then validated SQL 
+AdLedger MVP: Build Specification Page 20 of 25 totals and previous hold the nine total fields from section 5. The ROAS sparkline is derived from 
+daily revenue and spend. A router guard calls /auth/me . On 401 it opens /login , without redirecting again when already there. 403 shows a 
+permission message, 404 a not-found state, 429 a retry-later message, and 500 shows the traceId . Cancel outdated requests when filters change. Clear 
+all stores on logout. VITE_USE_MOCKS=true turns on MSW; with false the same screens use the real API. Compose sets API_URL=http://api:8080 in 
+development. In production, Nginx serves the built web files, forwards /api to the API and falls back to index.html for page routes. A connection is 
+done only when Playwright passes with mocks off and shown totals match a SQL query. 8. Testing, logging, delivery and benchmarks Correctness and 
+tenant isolation are tested against a real SQL Server container, never an in-memory substitute. BDD scenarios (Reqnroll) Feature: Corrected publisher 
+data Scenario: A newer restatement replaces spend Given ad "g-a1" has spend 100 on "2026-11-20" for mobile When the source restates spend as 120 with 
+a newer update time Then the report shows spend 120 And exactly one current dimension row exists Feature: Tenant isolation Scenario: A user requests 
+another tenant's campaign Given I am signed in to "Northwind Media" And a campaign belongs to "Bluepeak Agency" When I request that campaign Then the 
+response status is 404 And a "resource_not_visible" warning is logged AdLedger MVP: Build Specification Page 21 of 25 Logging Each service writes one 
+JSON object per line to a shared log volume, with @timestamp, service, level, event, correlationId, tenantId, batchId, durationMs, statusCode where 
+relevant. Pass X-Correlation-ID between services and store it for queued batches. Never log passwords, cookies, tokens or API keys. Logstash reads 
+the files into daily adledger-* indices. Commit a Kibana export with panels for batches by status, rows by action, errors by service, API p95 latency 
+and hidden-resource warnings. Local ELK may run without security; never expose it publicly. Limit log file size and retention. CI/CD Pull requests: 
+.NET build and tests; ruff and pytest; web lint, type check, Vitest and build; Compose end-to-end test. Main branch: publish images tagged with the 
+commit SHA to GitHub Container Registry. Optional deployment: a manually approved job updates an x86-64 VM over SSH, runs migrations and checks 
+readiness. Until this exists, describe the pipeline as delivering images, not deploying automatically. Area Must also cover Ingestion Duplicate, 
+unchanged replay, stale row, bad row, 429 retry, permanent failure, rollback mid-merge, concurrent batches Isolation Direct SQL read with no tenant, 
+cross-tenant write blocked, forged composite key, pool reuse with maximum size 1, cache keys, CSV export Access Viewer cannot sync or export (403); 
+tampered or expired token (401) Analytics Section 6 examples, sum invariant, zero MAD, missing days Web Formatting, null values, states; one 
+Playwright flow: login, filter, campaign detail, role check AdLedger MVP: Build Specification Page 22 of 25 A public demo must disable mock admin 
+endpoints and expose only the web entry point over HTTPS. Benchmarks 1. In a separate benchmark database, generate 5 million current fact rows with 
+fixed seed and one dominant tenant. 2. Compare an indexed rowstore wide table with the split design, using the same data and security setting. 3. 
+Measure a 30-day campaign report, a one-year publisher report, and a merge of 10,000 changes plus 20,000 inserts. 4. Check rowgroup state. Run one 
+warm-up and 5 measured runs; reset data between write runs. 5. Record median time, logical reads, storage, execution plans, hardware and versions in 
+docs/BENCHMARKS.md . Report the real result even where columnstore is slower. README Include a quick start, architecture, demo accounts, screenshots, 
+design trade-offs, measured results, limitations, credit to the source post and a 3-minute demo script: login, ingest, restate, show corrected 
+report, prove isolation, view logs. 9. Milestones, gates and prompts My estimate is 5 to 6 weeks for the core (M0 to M4 and M6) plus 2 to 3 weeks for 
+M5 and M7, depending on your hours. Milestone Build Gate M0 Scaffold Repository, pinned versions, Compose, health checks, CI skeleton, board tasks 
+Clean clone builds; docker compose up is healthy; CI passes M1 Frontend OpenAPI contract, fixtures, all pages and states on MSW Contract check, web 
+tests and build pass; screenshots match section 7 and its mock-up; you approve the UI AdLedger MVP: Build Specification Page 23 of 25 Until M5 and 
+M7, their pages stay on clearly labelled demo data. Remove that data when each milestone connects them. If time runs short, cut M7 first, then 
+Shapley. Never cut tests for isolation or corrections. List only completed features on your resume. Kickoff prompt Read docs/SPEC.md completely and 
+create AGENTS.md from section 1. Before coding, list any contradictions, environment blockers or unclear points, then give a short plan for M0 only. 
+Wait for my approval. Milestone Build Gate M2 Security Migrations, row-level security, seed, auth, roles Isolation and access tests pass M3 Ingestion 
+Mock API, adapters, worker, merge, rollup, cleanup All correction scenarios pass; replay leaves totals unchanged M4 Reports APIs, CSV, Redis, connect 
+Overview, Campaigns and Sources End-to-end flow passes with mocks off; totals match SQL; Redis-down test passes M5 Analytics Attribution, anomalies, 
+their pages Worked examples and invariants pass; injected spike appears M6 Operations ELK, image publishing, benchmarks, README One correlation ID 
+traceable in Kibana; images publish; benchmark report reproducible M7 Assistant Parsers, validated query builder, page, evaluation All invalid and 
+cross-tenant tests rejected or contained; accuracy report generated AdLedger MVP: Build Specification Page 24 of 25 Milestone prompt Implement 
+milestone M<n> from docs/SPEC.md, and nothing beyond it. Read AGENTS.md, DECISIONS.md and the relevant sections first. Write tests alongside code. 
+Run every gate for this milestone and all earlier tests. Report: files changed, commands run with real results, anything not verified, and how I can 
+check it by hand. Then stop. Fix prompt This check failed: <paste command, output or screenshot>. Reproduce it, explain the root cause, add a failing 
+test where practical, make the smallest fix and rerun affected gates. Do not weaken tests or add features. AdLedger MVP: Build Specification Page 25 
+of 25

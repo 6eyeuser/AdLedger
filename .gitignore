@@ -1,31 +1,19 @@
-node_modules/
-dist/
-coverage/
-.vite/
-*.local
-.env
+﻿.env
 .env.*
 !.env.example
-!.env.development
-playwright-report/
-test-results/
-screenshots/
-*.tsbuildinfo
-*.log
-
-.tmp/
-screenshots/
-
-# local dotnet SDK installed per-user for this repo
-.dotnet/
-
-# Serilog output
 logs/
-
-# .NET build output
+.dotnet/
+analytics/.venv/
+analytics/__pycache__/
+analytics/.pytest_cache/
+web/node_modules/
+web/dist/
+web/.vite/
+web/test-results/
 bin/
 obj/
-
-analytics/.venv/
-.pytest_cache/
-analytics/__pycache__/
+*.user
+*.suo
+login.json
+cookies.txt
+attr.json

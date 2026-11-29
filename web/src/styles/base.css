@@ -1,4 +1,4 @@
-@import '@fontsource-variable/inter/index.css';
+﻿@import '@fontsource-variable/inter/index.css';
 @import './tokens.css';
 
 *,
@@ -31,17 +31,17 @@ p {
 }
 
 a {
-  color: var(--al-primary);
-  text-decoration: none;
+  color: var(--al-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--al-primary-hover);
-  text-decoration: underline;
+  color: var(--al-muted);
 }
 
 :focus-visible {
-  outline: 2px solid var(--al-primary);
+  outline: 1.5px solid var(--al-text);
   outline-offset: 2px;
 }
 
@@ -53,20 +53,21 @@ button {
   background: var(--al-surface);
   border: 1px solid var(--al-border);
   border-radius: var(--al-radius-card);
-  box-shadow: var(--al-shadow-card);
+  box-shadow: none;
 }
 
 .al-title {
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 20px;
+  line-height: 28px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .al-section-title {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
 .al-body {
@@ -107,9 +108,9 @@ button {
   left: 8px;
   top: -48px;
   z-index: 100;
-  padding: 8px 12px;
+  padding: 6px 10px;
   background: var(--al-surface);
-  border: 1px solid var(--al-border);
+  border: 1px solid var(--al-border-strong);
   border-radius: var(--al-radius-control);
   transition: top var(--al-motion);
 }
@@ -128,12 +129,26 @@ button {
   }
 }
 
-/* Element Plus trims: keep the app calm and dense. */
 .el-button {
+  border-radius: var(--al-radius-control);
+  box-shadow: none;
   transition: background-color var(--al-motion), border-color var(--al-motion), color var(--al-motion);
 }
 
+.el-input__wrapper {
+  box-shadow: 0 0 0 1px var(--al-border) inset;
+  border-radius: var(--al-radius-control);
+  background: var(--al-surface);
+}
+
+.el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--al-border-strong) inset;
+}
+
+.el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--al-text) inset;
+}
+
 .el-skeleton__item {
-  background: linear-gradient(90deg, #eef1f7 25%, #f6f8fc 37%, #eef1f7 63%);
-  background-size: 400% 100%;
+  background: var(--al-tint);
 }
