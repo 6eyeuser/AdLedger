@@ -1,5 +1,7 @@
 {
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
+"rewrites": [
+{ "source": "/api/(.*)", "destination": "https://adledger-0ncu.onrender.com/api/$1" },
+{ "source": "/health/(.*)", "destination": "https://adledger-0ncu.onrender.com/health/$1" },
+{ "source": "/(.*)", "destination": "/index.html" }
+]
 }
