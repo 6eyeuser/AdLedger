@@ -1,10 +1,13 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ChatDotRound, Coin, DataLine, Menu, Share, TrendCharts, Warning } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
+import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
+
+type Role = AppUser['role']
 
 const route = useRoute()
 const router = useRouter()
@@ -12,18 +15,32 @@ const auth = useAuthStore()
 const live = useLiveStore()
 const drawerOpen = ref(false)
 
-const nav = [
-  { to: '/overview', label: 'Overview', icon: TrendCharts },
-  { to: '/campaigns', label: 'Campaigns', icon: DataLine },
-  { to: '/attribution', label: 'Attribution', icon: Share },
-  { to: '/anomalies', label: 'Anomalies', icon: Warning },
-  { to: '/sources', label: 'Data sources', icon: Coin },
-  { to: '/assistant', label: 'Assistant', icon: ChatDotRound },
+const nav: Array<{ to: string; label: string; icon: unknown; roles: Role[] }> = [
+  { to: '/overview', label: 'Overview', icon: TrendCharts, roles: ['Admin', 'Analyst', 'Viewer'] },
+  { to: '/campaigns', label: 'Campaigns', icon: DataLine, roles: ['Admin', 'Analyst', 'Viewer'] },
+  { to: '/attribution', label: 'Attribution', icon: Share, roles: ['Admin', 'Analyst', 'Viewer'] },
+  { to: '/anomalies', label: 'Anomalies', icon: Warning, roles: ['Admin', 'Analyst'] },
+  { to: '/sources', label: 'Data sources', icon: Coin, roles: ['Admin'] },
+  { to: '/assistant', label: 'Assistant', icon: ChatDotRound, roles: ['Admin', 'Analyst'] },
 ]
+
+const visibleNav = computed(() =>
+  nav.filter((item) => auth.role !== null && item.roles.includes(auth.role)),
+)
+
+const roleBadge = computed<{ label: string; type: 'primary' | 'success' | 'info' } | null>(() => {
+  if (auth.role === 'Admin') return { label: 'Admin · Ops', type: 'primary' }
+  if (auth.role === 'Analyst') return { label: 'Analyst', type: 'success' }
+  if (auth.role === 'Viewer') return { label: 'Executive Read-Only', type: 'info' }
+  return null
+})
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdLedger')
 const simulated = import.meta.env.VITE_USE_MOCKS === 'true'
 const initial = computed(() => (auth.user?.email ?? '?').charAt(0).toUpperCase())
+const footerLabel = computed(() =>
+  simulated ? 'Mock mode · fixture data' : `Live SQL · v${live.dataVersion ?? 0}`,
+)
 
 onMounted(() => {
   live.start()
@@ -72,7 +89,7 @@ async function signOut(): Promise<void> {
 
       <nav class="sidebar__nav">
         <RouterLink
-          v-for="item in nav"
+          v-for="item in visibleNav"
           :key="item.to"
           :to="item.to"
           class="sidebar__link"
@@ -84,7 +101,7 @@ async function signOut(): Promise<void> {
         </RouterLink>
       </nav>
 
-      <p class="sidebar__footer al-caption">M1 · demo data</p>
+      <p class="sidebar__footer al-caption">{{ footerLabel }}</p>
     </aside>
 
     <div v-if="drawerOpen" class="backdrop" @click="drawerOpen = false" />
@@ -101,6 +118,9 @@ async function signOut(): Promise<void> {
         <div class="topbar__right">
           <span v-if="simulated" class="topbar__sim">
             <el-tag size="small" type="info" effect="plain" round>Simulated data</el-tag>
+          </span>
+          <span v-if="roleBadge" class="topbar__role">
+            <el-tag size="small" :type="roleBadge.type" effect="light" round>{{ roleBadge.label }}</el-tag>
           </span>
           <LiveBadge />
           <span class="topbar__tenant al-caption">{{ auth.tenantName }}</span>
@@ -314,7 +334,8 @@ async function signOut(): Promise<void> {
 
 @media (max-width: 1023px) {
   .topbar__email,
-  .topbar__tenant {
+  .topbar__tenant,
+  .topbar__role {
     display: none;
   }
 }

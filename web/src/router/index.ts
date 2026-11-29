@@ -1,10 +1,12 @@
-import { createRouter, createWebHistory } from 'vue-router'
+﻿import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import type { AppUser } from '../api/types'
 
 declare module 'vue-router' {
   interface RouteMeta {
     public?: boolean
     title?: string
+    roles?: AppUser['role'][]
   }
 }
 
@@ -22,43 +24,43 @@ const router = createRouter({
       path: '/overview',
       name: 'overview',
       component: () => import('../pages/OverviewPage.vue'),
-      meta: { title: 'Overview' },
+      meta: { title: 'Overview', roles: ['Admin', 'Analyst', 'Viewer'] },
     },
     {
       path: '/campaigns',
       name: 'campaigns',
       component: () => import('../pages/CampaignsPage.vue'),
-      meta: { title: 'Campaigns' },
+      meta: { title: 'Campaigns', roles: ['Admin', 'Analyst', 'Viewer'] },
     },
     {
       path: '/campaigns/:id(\\d+)',
       name: 'campaign-detail',
       component: () => import('../pages/CampaignDetailPage.vue'),
-      meta: { title: 'Campaign' },
+      meta: { title: 'Campaign', roles: ['Admin', 'Analyst', 'Viewer'] },
     },
     {
       path: '/attribution',
       name: 'attribution',
       component: () => import('../pages/AttributionPage.vue'),
-      meta: { title: 'Attribution' },
+      meta: { title: 'Attribution', roles: ['Admin', 'Analyst', 'Viewer'] },
     },
     {
       path: '/anomalies',
       name: 'anomalies',
       component: () => import('../pages/AnomaliesPage.vue'),
-      meta: { title: 'Anomalies' },
+      meta: { title: 'Anomalies', roles: ['Admin', 'Analyst'] },
     },
     {
       path: '/sources',
       name: 'sources',
       component: () => import('../pages/SourcesPage.vue'),
-      meta: { title: 'Data sources' },
+      meta: { title: 'Data sources', roles: ['Admin'] },
     },
     {
       path: '/assistant',
       name: 'assistant',
       component: () => import('../pages/AssistantPage.vue'),
-      meta: { title: 'Assistant' },
+      meta: { title: 'Assistant', roles: ['Admin', 'Analyst'] },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -83,6 +85,11 @@ router.beforeEach(async (to) => {
   if (!auth.isAuthenticated) {
     return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
   }
+
+  if (to.meta.roles && (!auth.role || !to.meta.roles.includes(auth.role))) {
+    return { name: 'overview' }
+  }
+
   return true
 })
 
