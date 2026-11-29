@@ -25,3 +25,7 @@ logs/
 # .NET build output
 bin/
 obj/
+
+analytics/.venv/
+.pytest_cache/
+analytics/__pycache__/
