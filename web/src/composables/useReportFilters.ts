@@ -13,16 +13,33 @@ export interface FilterOptions {
   publisher?: boolean
 }
 
+const STORAGE_KEY = 'adledger_active_range'
+
 export function useReportFilters(options: FilterOptions = {}) {
   const route = useRoute()
   const router = useRouter()
-  const initial = resolveFilters(route.query as Record<string, unknown>)
+
+  // Read saved range from sessionStorage if URL has no explicit query
+  let savedRange: { range?: string; from?: string; to?: string } = {}
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    if (raw) savedRange = JSON.parse(raw)
+  } catch {
+    // ignore storage errors
+  }
+
+  const mergedQuery = {
+    ...savedRange,
+    ...(route.query as Record<string, unknown>),
+  }
+
+  const initial = resolveFilters(mergedQuery)
   const filters = reactive<ReportFilters>({ ...initial })
 
-  const initialRange = route.query.range as string | undefined
+  const rawRange = (route.query.range as string) || savedRange.range
   const initialPreset: RangePreset =
-    initialRange === '7' || initialRange === '30' || initialRange === '90' || initialRange === 'custom'
-      ? initialRange
+    rawRange === '7' || rawRange === '30' || rawRange === '90' || rawRange === 'custom'
+      ? rawRange
       : presetForRange(initial.from, initial.to)
 
   const preset = ref<RangePreset>(initialPreset)
@@ -49,22 +66,31 @@ export function useReportFilters(options: FilterOptions = {}) {
   }
 
   let syncing = false
-  function syncQuery(): void {
+  function syncState(): void {
     if (syncing) return
     syncing = true
+
     const query: Record<string, string> = {
       range: preset.value,
       from: filters.from,
       to: filters.to,
     }
     if (showPublisher && filters.publisher) query.publisher = filters.publisher
+
+    // Persist to session so switching to Campaigns and back preserves 90 days
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(query))
+    } catch {
+      // ignore storage errors
+    }
+
     void router.replace({ query }).finally(() => {
       syncing = false
     })
   }
 
-  watch(filters, syncQuery, { deep: true })
-  watch(preset, syncQuery)
+  watch(filters, syncState, { deep: true })
+  watch(preset, syncState)
 
   return { filters, preset, days, showPublisher, applyPreset, setRange, setPublisher }
 }
