@@ -83,8 +83,8 @@ const aria = computed(() => (props.change ? changeAriaLabel(props.metric, props.
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--al-tint);
-  color: var(--al-primary);
+  background: var(--al-accent-soft);
+  color: var(--al-accent-strong);
   font-size: 16px;
 }
 

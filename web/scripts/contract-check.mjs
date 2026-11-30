@@ -29,6 +29,7 @@ const REQUIRED_PATHS = [
   '/api/v1/anomalies',
   '/api/v1/attribution',
   '/api/v1/assistant/query',
+  '/api/v1/users',
 ]
 
 const failures = []

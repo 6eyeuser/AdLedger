@@ -10,7 +10,21 @@ const route = useRoute()
 const email = ref('admin@northwind.test')
 const password = ref('AdLedger!2026')
 const fieldError = ref('')
+const activeRole = ref('Admin')
 const mockMode = import.meta.env.VITE_USE_MOCKS === 'true'
+
+const demoRoles = [
+  { role: 'Admin', email: 'admin@northwind.test', password: 'AdLedger!2026' },
+  { role: 'Analyst', email: 'analyst@northwind.test', password: 'AdLedger!2026' },
+  { role: 'Viewer', email: 'viewer@northwind.test', password: 'AdLedger!2026' },
+]
+
+function fill(option: (typeof demoRoles)[number]): void {
+  email.value = option.email
+  password.value = option.password
+  activeRole.value = option.role
+  fieldError.value = ''
+}
 
 async function submit(): Promise<void> {
   fieldError.value = ''
@@ -33,9 +47,23 @@ async function submit(): Promise<void> {
   <main class="login">
     <form class="login__box" novalidate @submit.prevent="submit">
       <div class="login__header">
-        <span class="login__brand">AdLedger</span>
+        <span class="login__brand">AdNexus</span>
         <h1 class="login__title">Sign in</h1>
         <p class="login__hint">Work account credentials required.</p>
+      </div>
+
+      <div class="login__roles" role="group" aria-label="Fill demo credentials">
+        <button
+          v-for="option in demoRoles"
+          :key="option.role"
+          type="button"
+          class="login__role"
+          :class="{ 'login__role--active': activeRole === option.role }"
+          :aria-pressed="activeRole === option.role"
+          @click="fill(option)"
+        >
+          {{ option.role }}
+        </button>
       </div>
 
       <div class="login__field">
@@ -79,7 +107,7 @@ async function submit(): Promise<void> {
       </el-button>
 
       <p v-if="mockMode" class="login__meta">
-        Mock mode enabled · accounts: admin@, analyst@, viewer@northwind.test · AdLedger!2026
+        Mock mode enabled · the three role buttons above fill the demo accounts.
       </p>
     </form>
   </main>
@@ -96,14 +124,56 @@ async function submit(): Promise<void> {
 
 .login__box {
   width: 100%;
-  max-width: 360px;
+  max-width: 368px;
   padding: 28px;
   background: var(--al-surface);
   border: 1px solid var(--al-border);
   border-radius: var(--al-radius-card);
+  box-shadow: var(--al-shadow-hover);
   display: flex;
   flex-direction: column;
   gap: 16px;
+  animation: login-enter 240ms ease-out both;
+}
+
+@keyframes login-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.login__roles {
+  display: flex;
+  gap: 8px;
+}
+
+.login__role {
+  flex: 1;
+  padding: 7px 8px;
+  border: 1px solid var(--al-border);
+  border-radius: var(--al-radius-control);
+  background: var(--al-surface);
+  color: var(--al-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--al-motion), border-color var(--al-motion), color var(--al-motion);
+}
+
+.login__role:hover {
+  border-color: var(--al-border-strong);
+  color: var(--al-text);
+}
+
+.login__role--active {
+  background: var(--al-accent-soft);
+  border-color: var(--al-accent);
+  color: var(--al-accent-strong);
 }
 
 .login__header {
@@ -116,10 +186,10 @@ async function submit(): Promise<void> {
 
 .login__brand {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--al-muted);
+  color: var(--al-accent);
 }
 
 .login__title {

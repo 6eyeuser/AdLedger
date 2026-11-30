@@ -5,7 +5,9 @@ using Dapper;
 
 namespace AdLedger.Data.Repositories;
 
-public sealed class UserRepository(ISqlConnectionFactory connections)
+public sealed record TenantUser(int UserId, string Email, UserRole Role);
+
+public sealed class UserRepository(ISqlConnectionFactory connections, ITenantConnectionFactory tenantConnections)
 {
     /// <summary>AppUser is exempt from the tenant policy, so this lookup runs without a tenant.</summary>
     public async Task<AppUser?> FindByEmailAsync(string email, CancellationToken cancellationToken = default)
@@ -28,7 +30,58 @@ public sealed class UserRepository(ISqlConnectionFactory connections)
         return new AppUser(row.UserId, row.TenantId, row.Email, row.PasswordHash, role);
     }
 
+    /// <summary>Admin view of the signed-in tenant's accounts, newest email first.</summary>
+    public async Task<IReadOnlyList<TenantUser>> ListAsync(int tenantId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT UserId, Email, Role
+            FROM dbo.AppUser
+            WHERE TenantId = @TenantId
+            ORDER BY Email;
+            """;
+
+        await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
+        var rows = await connection.QueryAsync<UserListRow>(
+            new CommandDefinition(sql, new { TenantId = tenantId }, cancellationToken: cancellationToken));
+
+        return rows
+            .Select(row => UserRoles.TryParse(row.Role, out var role)
+                ? new TenantUser(row.UserId, row.Email, role)
+                : null)
+            .OfType<TenantUser>()
+            .ToArray();
+    }
+
+    /// <summary>Creates an account under the caller's tenant with the shared Identity hasher.</summary>
+    public async Task<int> CreateAsync(
+        int tenantId,
+        string email,
+        string passwordHash,
+        UserRole role,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            INSERT INTO dbo.AppUser (TenantId, Email, PasswordHash, Role)
+            OUTPUT INSERTED.UserId
+            VALUES (@TenantId, @Email, @PasswordHash, @Role);
+            """;
+
+        await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
+        return await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            sql,
+            new
+            {
+                TenantId = tenantId,
+                Email = email,
+                PasswordHash = passwordHash,
+                Role = role.ToContract(),
+            },
+            cancellationToken: cancellationToken));
+    }
+
     private sealed record UserRow(int UserId, int TenantId, string Email, string PasswordHash, string Role);
+
+    private sealed record UserListRow(int UserId, string Email, string Role);
 }
 
 public sealed class TenantRepository(ISqlConnectionFactory connections)

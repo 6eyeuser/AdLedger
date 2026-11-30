@@ -78,7 +78,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `adledger-campaigns-${query.from}_${query.to}.csv`
+      link.download = `adnexus-campaigns-${query.from}_${query.to}.csv`
       document.body.appendChild(link)
       link.click()
       link.remove()

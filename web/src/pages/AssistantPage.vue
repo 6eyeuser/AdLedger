@@ -132,14 +132,6 @@ function useExample(example: string): void {
     </template>
   </PageHeader>
 
-  <el-alert
-    type="info"
-    :closable="false"
-    show-icon
-    title="Demo data — the assistant connects in M7"
-    description="Questions below are answered by the M1 mock rules parser over the fixture set."
-  />
-
   <StateBlock
     v-if="!auth.can.assistant"
     variant="permission"

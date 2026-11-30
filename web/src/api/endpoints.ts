@@ -4,6 +4,9 @@ import type {
   AppUser,
   AssistantResponse,
   Attribution,
+  CreateUserRequest,
+  UserList,
+  UserListItem,
   AttributionModel,
   BatchList,
   CampaignDetail,
@@ -161,6 +164,14 @@ export const endpoints = {
 
   async assistant(question: string): Promise<AssistantResponse> {
     return unwrap(await api.POST('/api/v1/assistant/query', { body: { question } }))
+  },
+
+  async users(signal?: AbortSignal): Promise<UserList> {
+    return unwrap(await api.GET('/api/v1/users', { ...SIGNAL(signal) }))
+  },
+
+  async createUser(body: CreateUserRequest): Promise<UserListItem> {
+    return unwrap(await api.POST('/api/v1/users', { body }))
   },
 }
 

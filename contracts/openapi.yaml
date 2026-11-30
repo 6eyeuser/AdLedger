@@ -18,6 +18,7 @@ tags:
   - name: data
   - name: analytics
   - name: assistant
+  - name: users
 
 paths:
   /api/v1/auth/login:
@@ -396,6 +397,53 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/users:
+    get:
+      tags: [users]
+      summary: List the signed-in tenant's accounts (Admin)
+      responses:
+        '200':
+          description: Tenant accounts
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [users]
+      summary: Create an Analyst or Viewer in the signed-in tenant (Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: An account with that email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 
 components:
   securitySchemes:
@@ -900,6 +948,35 @@ components:
       oneOf:
         - $ref: '#/components/schemas/AssistantOk'
         - $ref: '#/components/schemas/AssistantRefusal'
+
+    UserListItem:
+      type: object
+      required: [userId, email, role]
+      properties:
+        userId: { type: integer }
+        email: { type: string, format: email }
+        role:
+          $ref: '#/components/schemas/Role'
+
+    UserList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserListItem'
+
+    CreateUserRequest:
+      type: object
+      required: [email, password, role]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 200 }
+        role:
+          type: string
+          enum: [Analyst, Viewer]
 
     LoginRequest:
       type: object

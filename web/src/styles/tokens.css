@@ -1,51 +1,58 @@
-﻿/* AdLedger minimalist technical design tokens */
+﻿/* AdNexus minimalist design tokens */
 :root {
-  --al-page: #fafafa;
+  --al-page: #f8fafc;
   --al-surface: #ffffff;
-  --al-border: #e4e4e7;
-  --al-border-strong: #d4d4d8;
+  --al-border: #e2e8f0;
+  --al-border-strong: #cbd5e1;
 
-  --al-sidebar: #111111;
-  --al-sidebar-text: #a1a1aa;
-  --al-sidebar-active: #1f1f23;
+  --al-sidebar: #ffffff;
+  --al-sidebar-text: #475569;
+  --al-sidebar-active: #eef2ff;
 
-  --al-text: #111111;
-  --al-muted: #52525b;
+  --al-text: #0f172a;
+  --al-muted: #64748b;
 
-  --al-primary: #18181b;
-  --al-primary-hover: #27272a;
-  --al-tint: #f4f4f5;
+  --al-accent: #4f46e5;
+  --al-accent-strong: #4338ca;
+  --al-accent-soft: #eef2ff;
+
+  --al-primary: var(--al-accent);
+  --al-primary-hover: var(--al-accent-strong);
+  --al-tint: #f1f5f9;
+  --al-tint-strong: #e2e8f0;
 
   --al-success: #15803d;
-  --al-warning: #a16207;
+  --al-success-soft: #ecfdf3;
+  --al-warning: #b45309;
   --al-danger: #b91c1c;
+  --al-danger-soft: #fef3f2;
 
-  --al-chart-1: #18181b;
-  --al-chart-2: #0f766e;
-  --al-chart-3: #b45309;
-  --al-chart-4: #52525b;
-  --al-chart-5: #a1a1aa;
+  --al-chart-1: #4f46e5;
+  --al-chart-2: #0d9488;
+  --al-chart-3: #ea580c;
+  --al-chart-4: #db2777;
+  --al-chart-5: #64748b;
 
-  --al-radius-card: 4px;
-  --al-radius-control: 2px;
-  --al-shadow-card: none;
-  --al-shadow-hover: none;
-  --al-motion: 120ms linear;
+  --al-radius-card: 10px;
+  --al-radius-control: 8px;
+  --al-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --al-shadow-hover: 0 6px 16px rgba(15, 23, 42, 0.07);
+  --al-motion: 160ms ease;
 
-  --al-sidebar-width: 224px;
-  --al-topbar-height: 52px;
+  --al-sidebar-width: 232px;
+  --al-topbar-height: 56px;
   --al-content-max: 1440px;
 
   --al-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Element Plus mapping */
-  --el-color-primary: var(--al-primary);
-  --el-color-primary-light-3: #3f3f46;
-  --el-color-primary-light-5: #52525b;
-  --el-color-primary-light-7: #a1a1aa;
-  --el-color-primary-light-8: #d4d4d8;
-  --el-color-primary-light-9: var(--al-tint);
-  --el-color-primary-dark-2: var(--al-primary-hover);
+  --el-color-primary: var(--al-accent);
+  --el-color-primary-light-3: #6366f1;
+  --el-color-primary-light-5: #818cf8;
+  --el-color-primary-light-7: #a5b4fc;
+  --el-color-primary-light-8: #c7d2fe;
+  --el-color-primary-light-9: var(--al-accent-soft);
+  --el-color-primary-dark-2: var(--al-accent-strong);
   --el-color-success: var(--al-success);
   --el-color-warning: var(--al-warning);
   --el-color-danger: var(--al-danger);

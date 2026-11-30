@@ -63,6 +63,12 @@ const router = createRouter({
       meta: { title: 'Assistant', roles: ['Admin', 'Analyst'] },
     },
     {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('../pages/SettingsPage.vue'),
+      meta: { title: 'Settings', roles: ['Admin'] },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('../pages/NotFoundPage.vue'),

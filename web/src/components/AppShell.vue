@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChatDotRound, Coin, DataLine, Menu, Share, TrendCharts, Warning } from '@element-plus/icons-vue'
+import { ChatDotRound, Coin, DataLine, Menu, Setting, Share, TrendCharts, Warning } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
@@ -22,13 +22,14 @@ const nav: Array<{ to: string; label: string; icon: unknown; roles: Role[] }> = 
   { to: '/anomalies', label: 'Anomalies', icon: Warning, roles: ['Admin', 'Analyst'] },
   { to: '/sources', label: 'Data sources', icon: Coin, roles: ['Admin'] },
   { to: '/assistant', label: 'Assistant', icon: ChatDotRound, roles: ['Admin', 'Analyst'] },
+  { to: '/settings', label: 'Settings', icon: Setting, roles: ['Admin'] },
 ]
 
 const visibleNav = computed(() =>
   nav.filter((item) => auth.role !== null && item.roles.includes(auth.role)),
 )
 
-const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdLedger')
+const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdNexus')
 const simulated = import.meta.env.VITE_USE_MOCKS === 'true'
 const footerLabel = computed(() =>
   simulated ? 'Mock mode · fixture data' : `SQL · v${live.dataVersion ?? 0}`,
@@ -72,7 +73,7 @@ async function signOut(): Promise<void> {
 
     <aside class="sidebar" :class="{ 'sidebar--open': drawerOpen }" aria-label="Main navigation">
       <div class="sidebar__brand">
-        <span class="sidebar__name">AdLedger</span>
+        <span class="sidebar__name">AdNexus</span>
         <span class="sidebar__tagline">{{ auth.tenantName || 'Workspace' }}</span>
       </div>
 
@@ -139,9 +140,9 @@ async function signOut(): Promise<void> {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--al-sidebar-width);
-  background: var(--al-sidebar);
-  color: var(--al-sidebar-text);
-  border-right: 1px solid #27272a;
+  background: var(--al-surface);
+  color: var(--al-muted);
+  border-right: 1px solid var(--al-border);
   display: flex;
   flex-direction: column;
   padding: 16px 10px;
@@ -154,20 +155,20 @@ async function signOut(): Promise<void> {
   gap: 2px;
   padding: 4px 10px 16px;
   margin-bottom: 8px;
-  border-bottom: 1px solid #27272a;
+  border-bottom: 1px solid var(--al-border);
 }
 
 .sidebar__name {
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: -0.01em;
+  color: var(--al-text);
+  font-weight: 650;
+  font-size: 15px;
+  letter-spacing: -0.02em;
 }
 
 .sidebar__tagline {
   font-size: 11px;
   line-height: 16px;
-  color: #71717a;
+  color: var(--al-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -184,30 +185,31 @@ async function signOut(): Promise<void> {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 2px;
-  color: var(--al-sidebar-text);
+  border-radius: 8px;
+  color: var(--al-muted);
   font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
   transition: background-color var(--al-motion), color var(--al-motion);
 }
 
 .sidebar__link:hover {
-  background: #18181b;
-  color: #f4f4f5;
+  background: var(--al-tint);
+  color: var(--al-text);
 }
 
 .sidebar__link--active {
-  background: var(--al-sidebar-active);
-  color: #ffffff;
-  font-weight: 500;
+  background: var(--al-accent-soft);
+  color: var(--al-accent-strong);
+  font-weight: 600;
 }
 
 .sidebar__footer {
   margin-top: auto;
   padding: 12px 10px 4px;
-  border-top: 1px solid #27272a;
+  border-top: 1px solid var(--al-border);
   font-size: 11px;
-  color: #71717a;
+  color: var(--al-muted);
 }
 
 .main {
@@ -258,7 +260,7 @@ async function signOut(): Promise<void> {
   color: var(--al-muted);
   padding: 2px 6px;
   border: 1px solid var(--al-border);
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--al-page);
 }
 
@@ -267,7 +269,7 @@ async function signOut(): Promise<void> {
   align-items: center;
   padding: 4px 8px;
   border: 1px solid var(--al-border);
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--al-surface);
   cursor: pointer;
   color: var(--al-text);
@@ -276,6 +278,7 @@ async function signOut(): Promise<void> {
 
 .topbar__user:hover {
   border-color: var(--al-border-strong);
+  background: var(--al-tint);
 }
 
 .topbar__email {

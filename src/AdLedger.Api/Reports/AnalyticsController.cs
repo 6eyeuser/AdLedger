@@ -112,22 +112,40 @@ public sealed class AnalyticsController(
         var defaultToday = Environment.GetEnvironmentVariable("DEMO_TODAY")
             ?? DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        JsonElement parsed;
-        try
-        {
-            var client = CreateAnalyticsClient();
-            using var response = await client.PostAsJsonAsync(
-                "/internal/assistant/parse",
-                new { question = body.Question, today = defaultToday },
-                cancellationToken);
+        var referenceToday = DateOnly.TryParseExact(defaultToday, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var parsedToday)
+            ? parsedToday
+            : DateOnly.FromDateTime(DateTime.UtcNow);
 
-            response.EnsureSuccessStatusCode();
-            parsed = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-        }
-        catch (Exception ex)
+        JsonElement parsed;
+        var analyticsUrl = Environment.GetEnvironmentVariable("ANALYTICS_URL");
+        if (string.IsNullOrWhiteSpace(analyticsUrl) ||
+            analyticsUrl.Contains("://analytics:", StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning(ex, "analytics_service_unavailable endpoint=assistant");
-            return ServiceUnavailableProblem("Analytics service is temporarily unavailable.");
+            // The Python analytics container is not part of the EC2 deployment, so
+            // parse the question in-process instead of failing the page.
+            using var local = JsonDocument.Parse(AssistantRulesParser.Parse(body.Question, referenceToday));
+            parsed = local.RootElement.Clone();
+        }
+        else
+        {
+            try
+            {
+                var client = CreateAnalyticsClient();
+                using var response = await client.PostAsJsonAsync(
+                    "/internal/assistant/parse",
+                    new { question = body.Question, today = defaultToday },
+                    cancellationToken);
+
+                response.EnsureSuccessStatusCode();
+                parsed = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "analytics_service_unavailable endpoint=assistant; parsing locally");
+                using var local = JsonDocument.Parse(AssistantRulesParser.Parse(body.Question, referenceToday));
+                parsed = local.RootElement.Clone();
+            }
         }
 
         var status = parsed.GetProperty("status").GetString();
@@ -380,23 +398,6 @@ public sealed class AnalyticsController(
         client.DefaultRequestHeaders.Remove("X-Correlation-ID");
         client.DefaultRequestHeaders.Add("X-Correlation-ID", HttpContext.TraceIdentifier);
         return client;
-    }
-
-    private ObjectResult ServiceUnavailableProblem(string detail)
-    {
-        var problem = new ProblemDetails
-        {
-            Type = "https://httpstatuses.io/503",
-            Title = "Service unavailable",
-            Status = StatusCodes.Status503ServiceUnavailable,
-            Detail = detail,
-        };
-        problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
-        return new ObjectResult(problem)
-        {
-            StatusCode = StatusCodes.Status503ServiceUnavailable,
-            ContentTypes = { "application/problem+json" },
-        };
     }
 
     private static object?[] BuildRow(string label, Metrics m, IReadOnlyList<string> metrics)

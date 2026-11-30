@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Formatting.Compact;
 using StackExchange.Redis;
@@ -110,7 +111,12 @@ builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "AdNexus API",
+    Version = "1.0.0",
+    Description = "Multi-tenant ad performance analytics API.",
+}));
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
