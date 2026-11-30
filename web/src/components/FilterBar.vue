@@ -37,7 +37,7 @@ function onPublisher(value: string): void {
 <template>
   <div class="filter-bar" role="group" aria-label="Report filters">
     <el-radio-group :model-value="preset" size="small" @change="onPreset">
-      <el-radio-button v-for="option in RANGE_PRESETS" :key="option.value" :value="option.value">
+      <el-radio-button v-for="option in RANGE_PRESETS" :key="option.value" :label="option.value" :value="option.value">
         {{ option.label }}
       </el-radio-button>
     </el-radio-group>

@@ -10,18 +10,22 @@ import {
 } from '../lib/dates'
 
 export interface FilterOptions {
-  /** Attribution has no publisher filter; other report pages do. */
   publisher?: boolean
 }
 
-/** Date and publisher filters live in the URL (spec section 7). */
 export function useReportFilters(options: FilterOptions = {}) {
   const route = useRoute()
   const router = useRouter()
   const initial = resolveFilters(route.query as Record<string, unknown>)
   const filters = reactive<ReportFilters>({ ...initial })
-  const preset = ref<RangePreset>(presetForRange(initial.from, initial.to))
 
+  const initialRange = route.query.range as string | undefined
+  const initialPreset: RangePreset =
+    initialRange === '7' || initialRange === '30' || initialRange === '90' || initialRange === 'custom'
+      ? initialRange
+      : presetForRange(initial.from, initial.to)
+
+  const preset = ref<RangePreset>(initialPreset)
   const days = computed(() => dayCount(filters.from, filters.to))
   const showPublisher = options.publisher !== false
 
@@ -45,23 +49,22 @@ export function useReportFilters(options: FilterOptions = {}) {
   }
 
   let syncing = false
-  watch(
-    filters,
-    () => {
-      if (syncing) return
-      syncing = true
-      const query: Record<string, string> = {
-        range: preset.value,
-        from: filters.from,
-        to: filters.to,
-      }
-      if (showPublisher && filters.publisher) query.publisher = filters.publisher
-      void router.replace({ query }).finally(() => {
-        syncing = false
-      })
-    },
-    { deep: true },
-  )
+  function syncQuery(): void {
+    if (syncing) return
+    syncing = true
+    const query: Record<string, string> = {
+      range: preset.value,
+      from: filters.from,
+      to: filters.to,
+    }
+    if (showPublisher && filters.publisher) query.publisher = filters.publisher
+    void router.replace({ query }).finally(() => {
+      syncing = false
+    })
+  }
+
+  watch(filters, syncQuery, { deep: true })
+  watch(preset, syncQuery)
 
   return { filters, preset, days, showPublisher, applyPreset, setRange, setPublisher }
 }
