@@ -5,7 +5,7 @@
       "destination": "http://54.79.245.31/api/:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/:path*",
       "destination": "/index.html"
     }
   ]
