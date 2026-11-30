@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -98,6 +99,7 @@ if (!string.IsNullOrWhiteSpace(redisConnection))
 
 builder.Services.AddSingleton(sp => new ReportCache(
     sp.GetService<IConnectionMultiplexer>(),
+    sp.GetRequiredService<IMemoryCache>(),
     sp.GetRequiredService<ILogger<ReportCache>>()));
 
 builder.Services.AddSingleton<IPublisherFeed, UnavailablePublisherFeed>();

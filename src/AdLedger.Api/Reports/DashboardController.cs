@@ -5,6 +5,7 @@ using AdLedger.Data.Sql;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace AdLedger.Api.Reports;
 
@@ -15,7 +16,8 @@ public sealed class DashboardController(
     ReportRepository reports,
     TenantRepository tenants,
     ITenantConnectionFactory tenantConnections,
-    ReportCache cache) : ControllerBase
+    ReportCache cache,
+    IMemoryCache memory) : ControllerBase
 {
     [HttpGet("summary")]
     public async Task<IActionResult> Summary(
@@ -30,25 +32,19 @@ public sealed class DashboardController(
         }
 
         var tenantId = User.TenantId();
-        var tenant = await tenants.FindAsync(tenantId, cancellationToken);
-        var dataVersion = tenant?.DataVersion ?? 0;
+        var dataVersion = await DataVersionAsync(tenantId, cancellationToken);
         var key = $"summary:{range.From:yyyy-MM-dd}:{range.To:yyyy-MM-dd}:{pub ?? "all"}";
 
         var payload = await cache.GetOrCreateAsync<object>(tenantId, dataVersion, key, async () =>
         {
-            var totals = await reports.TotalsAsync(tenantId, range, pub, cancellationToken);
-            var previous = await reports.TotalsAsync(tenantId, range.Previous(), pub, cancellationToken);
-            var series = await reports.SeriesAsync(tenantId, range, pub, cancellationToken);
-            var byPublisher = await reports.ByPublisherAsync(tenantId, range, pub, cancellationToken);
-            var freshness = await reports.FreshnessAsync(tenantId, cancellationToken);
-            var anomalyCount = await reports.AnomalyCountAsync(tenantId, range, cancellationToken);
+            var summary = await reports.SummaryAsync(tenantId, range, pub, cancellationToken);
 
             return new
             {
-                totals = ReportFormatting.ToTotals(totals),
-                previous = ReportFormatting.ToTotals(previous),
-                series = series.Select(ReportFormatting.ToSeriesPoint).ToArray(),
-                byPublisher = byPublisher.Select(p => new
+                totals = ReportFormatting.ToTotals(summary.Totals),
+                previous = ReportFormatting.ToTotals(summary.Previous),
+                series = summary.Series.Select(ReportFormatting.ToSeriesPoint).ToArray(),
+                byPublisher = summary.ByPublisher.Select(p => new
                 {
                     publisher = p.Publisher,
                     impressions = p.Metrics.Impressions,
@@ -57,13 +53,13 @@ public sealed class DashboardController(
                     conversions = p.Metrics.Conversions,
                     revenue = p.Metrics.Revenue,
                 }).ToArray(),
-                freshness = freshness.Select(f => new
+                freshness = summary.Freshness.Select(f => new
                 {
                     publisher = f.Publisher,
                     lastSyncAt = f.LastSyncAt,
                     status = f.Status,
                 }).ToArray(),
-                anomalyCount,
+                anomalyCount = summary.AnomalyCount,
             };
         });
 
@@ -89,8 +85,7 @@ public sealed class DashboardController(
         }
 
         var tenantId = User.TenantId();
-        var tenant = await tenants.FindAsync(tenantId, cancellationToken);
-        var dataVersion = tenant?.DataVersion ?? 0;
+        var dataVersion = await DataVersionAsync(tenantId, cancellationToken);
         var key = $"breakdown:device:{range.From:yyyy-MM-dd}:{range.To:yyyy-MM-dd}:{pub ?? "all"}";
 
         var payload = await cache.GetOrCreateAsync<object>(tenantId, dataVersion, key, async () =>
@@ -123,8 +118,7 @@ public sealed class DashboardController(
         }
 
         var tenantId = User.TenantId();
-        var tenant = await tenants.FindAsync(tenantId, cancellationToken);
-        var dataVersion = tenant?.DataVersion ?? 0;
+        var dataVersion = await DataVersionAsync(tenantId, cancellationToken);
         var key = $"histogram:{range.From:yyyy-MM-dd}:{range.To:yyyy-MM-dd}:{pub ?? "all"}";
 
         var payload = await cache.GetOrCreateAsync<object>(tenantId, dataVersion, key, async () =>
@@ -142,7 +136,7 @@ public sealed class DashboardController(
         Response.Headers.CacheControl = "no-store";
 
         var tenantId = User.TenantId();
-        var tenant = await tenants.FindAsync(tenantId, cancellationToken);
+        var dataVersion = await DataVersionAsync(tenantId, cancellationToken);
 
         await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
         var activeBatches = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
@@ -155,9 +149,27 @@ public sealed class DashboardController(
 
         return Ok(new
         {
-            dataVersion = tenant?.DataVersion ?? 0,
+            dataVersion,
             activeBatches,
             lastSyncAt,
         });
+    }
+
+    /// <summary>
+    /// DataVersion only moves when ingestion commits, so a few seconds of cache
+    /// removes a database round trip from every cached report request.
+    /// </summary>
+    private async Task<long> DataVersionAsync(int tenantId, CancellationToken cancellationToken)
+    {
+        var cacheKey = $"tenant-version:{tenantId}";
+        if (memory.TryGetValue(cacheKey, out long cached))
+        {
+            return cached;
+        }
+
+        var tenant = await tenants.FindAsync(tenantId, cancellationToken);
+        var version = tenant?.DataVersion ?? 0;
+        memory.Set(cacheKey, version, TimeSpan.FromSeconds(15));
+        return version;
     }
 }

@@ -30,6 +30,11 @@ public sealed record CampaignDetailRow(
     IReadOnlyList<SeriesPoint> Series, IReadOnlyList<(DateOnly Date, decimal Score)> Anomalies,
     IReadOnlyList<AdAgg> Ads);
 
+public sealed record DashboardSummaryData(
+    Metrics Totals, Metrics Previous, IReadOnlyList<SeriesPoint> Series,
+    IReadOnlyList<PublisherPoint> ByPublisher, IReadOnlyList<SourceFreshness> Freshness,
+    int AnomalyCount);
+
 /// <summary>
 /// Every report reads one immutable metric version per key (FactDimension points
 /// at it), so a restatement changes history without ever double counting.
@@ -54,11 +59,66 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
         COALESCE(SUM(m.Revenue), 0) AS Revenue
         """;
 
+    // The plan for these joins estimates the tenant RLS predicate badly and picks
+    // hash joins whose memory grant cannot be satisfied on this instance, so each
+    // request waits on RESOURCE_SEMAPHORE for 20-25s with almost no CPU. Nested
+    // loops need no grant, and MAXDOP 1 keeps the tiny aggregates serial.
+    private const string Hint = "\n            OPTION (LOOP JOIN, MAXDOP 1)";
+
+    private static string ForPreviousWindow(string sql) =>
+        sql.Replace("@From", "@PrevFrom", StringComparison.Ordinal)
+           .Replace("@To", "@PrevTo", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The whole Overview in one round trip: six independent reads share one
+    /// connection, one SESSION_CONTEXT setup and one batch instead of seven
+    /// pooled connections opened one after another.
+    /// </summary>
+    public async Task<DashboardSummaryData> SummaryAsync(
+        int tenantId, DateRange range, string? publisher, CancellationToken cancellationToken = default)
+    {
+        var previous = range.Previous();
+        var parameters = new
+        {
+            From = range.From.ToDateTime(TimeOnly.MinValue),
+            To = range.To.ToDateTime(TimeOnly.MinValue),
+            PrevFrom = previous.From.ToDateTime(TimeOnly.MinValue),
+            PrevTo = previous.To.ToDateTime(TimeOnly.MinValue),
+            Publisher = string.IsNullOrEmpty(publisher) ? null : publisher,
+        };
+
+        var sql = $"""
+            SELECT {Aggregate} {Join}{Hint};
+            SELECT {Aggregate} {ForPreviousWindow(Join)}{Hint};
+            SELECT d.StatDate AS Date, {Aggregate} {Join} GROUP BY d.StatDate ORDER BY d.StatDate{Hint};
+            SELECT s.Publisher, {Aggregate} {Join} GROUP BY s.Publisher ORDER BY s.Publisher{Hint};
+            SELECT Publisher, LastSyncAt, COALESCE(LastSyncStatus, 'queued') AS Status FROM dbo.DataSource ORDER BY Publisher;
+            SELECT COUNT(*) FROM dbo.Anomaly WHERE StatDate BETWEEN @From AND @To;
+            """;
+
+        await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
+        using var multi = await connection.QueryMultipleAsync(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+
+        var totals = await multi.ReadSingleAsync<Metrics>();
+        var previousTotals = await multi.ReadSingleAsync<Metrics>();
+        var series = (await multi.ReadAsync<SeriesRow>())
+            .Select(row => new SeriesPoint(DateOnly.FromDateTime(row.Date), row.ToMetrics()))
+            .ToList();
+        var byPublisher = (await multi.ReadAsync<PublisherRow>())
+            .Select(row => new PublisherPoint(row.Publisher, row.ToMetrics()))
+            .ToList();
+        var freshness = (await multi.ReadAsync<SourceFreshness>()).ToList();
+        var anomalyCount = await multi.ReadSingleAsync<int>();
+
+        return new DashboardSummaryData(totals, previousTotals, series, byPublisher, freshness, anomalyCount);
+    }
+
     public async Task<Metrics> TotalsAsync(int tenantId, DateRange range, string? publisher, CancellationToken cancellationToken = default)
     {
         await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
         return await connection.QuerySingleAsync<Metrics>(new CommandDefinition(
-            $"SELECT {Aggregate} {Join};",
+            $"SELECT {Aggregate} {Join}{Hint};",
             Parameters(range, publisher),
             cancellationToken: cancellationToken));
     }
@@ -72,7 +132,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              SELECT d.StatDate AS Date, {Aggregate}
              {Join}
              GROUP BY d.StatDate
-             ORDER BY d.StatDate;
+             ORDER BY d.StatDate{Hint};
              """,
             Parameters(range, publisher),
             cancellationToken: cancellationToken));
@@ -89,7 +149,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              SELECT s.Publisher, {Aggregate}
              {Join}
              GROUP BY s.Publisher
-             ORDER BY s.Publisher;
+             ORDER BY s.Publisher{Hint};
              """,
             Parameters(range, publisher),
             cancellationToken: cancellationToken));
@@ -106,7 +166,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              SELECT d.Device, {Aggregate}
              {Join}
              GROUP BY d.Device
-             ORDER BY d.Device;
+             ORDER BY d.Device{Hint};
              """,
             Parameters(range, publisher),
             cancellationToken: cancellationToken));
@@ -175,7 +235,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
                    COUNT(*) OVER () AS Total
             FROM agg
             ORDER BY CASE WHEN {expression} IS NULL THEN 1 ELSE 0 END, {expression} {dir}, CampaignId
-            OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
+            OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY{Hint};
             """;
 
         await using var connection = await tenantConnections.OpenAsync(tenantId, cancellationToken);
@@ -215,7 +275,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              )
              SELECT CampaignId, Name, Publisher, Impressions, Clicks, Spend, Conversions, Revenue, 0 AS Total
              FROM agg
-             ORDER BY CASE WHEN {expression} IS NULL THEN 1 ELSE 0 END, {expression} {dir}, CampaignId;
+             ORDER BY CASE WHEN {expression} IS NULL THEN 1 ELSE 0 END, {expression} {dir}, CampaignId{Hint};
              """,
             new
             {
@@ -256,7 +316,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
                  FROM dbo.FactDimension d
                  JOIN dbo.FactMetric m ON m.MetricId = d.MetricId
                  JOIN dbo.Ad a ON a.TenantId = d.TenantId AND a.AdId = d.AdId
-                 WHERE a.CampaignId = @CampaignId AND d.StatDate BETWEEN @From AND @To;
+                 WHERE a.CampaignId = @CampaignId AND d.StatDate BETWEEN @From AND @To{Hint};
                  """,
                 new { CampaignId = campaignId, From = window.From.ToDateTime(TimeOnly.MinValue), To = window.To.ToDateTime(TimeOnly.MinValue) },
                 cancellationToken: cancellationToken));
@@ -272,7 +332,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              JOIN dbo.Ad a ON a.TenantId = d.TenantId AND a.AdId = d.AdId
              WHERE a.CampaignId = @CampaignId AND d.StatDate BETWEEN @From AND @To
              GROUP BY d.StatDate
-             ORDER BY d.StatDate;
+             ORDER BY d.StatDate{Hint};
              """,
             new { CampaignId = campaignId, From = range.From.ToDateTime(TimeOnly.MinValue), To = range.To.ToDateTime(TimeOnly.MinValue) },
             cancellationToken: cancellationToken)))
@@ -298,7 +358,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
              JOIN dbo.Ad a ON a.TenantId = d.TenantId AND a.AdId = d.AdId
              WHERE a.CampaignId = @CampaignId AND d.StatDate BETWEEN @From AND @To
              GROUP BY a.AdId, a.Name
-             ORDER BY Spend DESC;
+             ORDER BY Spend DESC{Hint};
              """,
             new { CampaignId = campaignId, From = range.From.ToDateTime(TimeOnly.MinValue), To = range.To.ToDateTime(TimeOnly.MinValue) },
             cancellationToken: cancellationToken)))
@@ -316,7 +376,7 @@ public sealed class ReportRepository(ITenantConnectionFactory tenantConnections)
             $"""
              SELECT COUNT(DISTINCT c.CampaignId)
              {Join}
-               AND (@Search IS NULL OR c.Name LIKE '%' + @Search + '%');
+               AND (@Search IS NULL OR c.Name LIKE '%' + @Search + '%'){Hint};
              """,
             new
             {

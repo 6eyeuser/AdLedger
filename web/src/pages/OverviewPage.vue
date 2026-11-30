@@ -42,10 +42,21 @@ onMounted(() => {
 
 watch(filters, () => void load(), { deep: true })
 
+// The poller reports the initial version right after mount; that first value is
+// not a change, so it must not trigger a second full load of the page.
+let lastSeenVersion: number | null = null
 watch(
   () => live.dataVersion,
   (next) => {
-    if (next !== null) void load(true)
+    if (next === null) return
+    if (lastSeenVersion === null) {
+      lastSeenVersion = next
+      return
+    }
+    if (next !== lastSeenVersion) {
+      lastSeenVersion = next
+      void load(true)
+    }
   },
 )
 
