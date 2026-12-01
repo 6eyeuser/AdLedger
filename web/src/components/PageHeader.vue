@@ -4,9 +4,9 @@ defineProps<{ title: string; subtitle?: string }>()
 
 <template>
   <div class="page-header">
-    <div>
-      <h1 class="al-title">{{ title }}</h1>
-      <p v-if="subtitle" class="page-header__subtitle al-body al-muted">{{ subtitle }}</p>
+    <div class="page-header__text">
+      <h1 class="page-header__title">{{ title }}</h1>
+      <p v-if="subtitle" class="page-header__subtitle">{{ subtitle }}</p>
     </div>
     <div v-if="$slots.actions" class="page-header__actions">
       <slot name="actions" />
@@ -21,10 +21,22 @@ defineProps<{ title: string; subtitle?: string }>()
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  padding: 2px 2px 0;
+}
+
+.page-header__title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--al-text);
 }
 
 .page-header__subtitle {
-  margin-top: 4px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--al-muted-dim);
 }
 
 .page-header__actions {

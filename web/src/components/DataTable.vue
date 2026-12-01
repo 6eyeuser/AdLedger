@@ -70,9 +70,12 @@ function valueOf(row: Record<string, unknown>, key: string): unknown {
               @click="emit('sort', column.key)"
             >
               <span>{{ column.label }}</span>
-              <span class="data-table__indicator" aria-hidden="true">{{
-                sortKey === column.key ? (sortDir === 'asc' ? '↑' : '↓') : '↕'
-              }}</span>
+              <span
+                class="data-table__indicator"
+                :class="{ 'data-table__indicator--on': sortKey === column.key }"
+                aria-hidden="true"
+                >{{ sortKey === column.key ? (sortDir === 'asc' ? '↑' : '↓') : '↕' }}</span
+              >
             </button>
             <span v-else>{{ column.label }}</span>
           </th>
@@ -113,30 +116,33 @@ function valueOf(row: Record<string, unknown>, key: string): unknown {
 
 table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
 }
 
 th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--al-page);
-  color: var(--al-muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--al-border);
+  background: var(--al-surface-raised);
+  color: var(--al-muted-dim);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--al-border-solid);
   white-space: nowrap;
 }
 
 td {
-  height: 48px;
+  height: 43px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--al-border);
+  border-bottom: 1px solid var(--al-border-hairline);
   color: var(--al-text);
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
 
 tbody tr:last-child td {
@@ -144,15 +150,20 @@ tbody tr:last-child td {
 }
 
 tbody tr {
-  transition: background-color var(--al-motion);
+  transition: background-color 120ms ease;
+}
+
+tbody tr:hover {
+  background: var(--al-surface-hover);
 }
 
 tbody tr.is-clickable {
   cursor: pointer;
 }
 
-tbody tr:hover {
-  background: var(--al-tint);
+tbody tr.is-clickable:focus-visible {
+  outline: 1px solid var(--al-accent);
+  outline-offset: -1px;
 }
 
 th.is-left,
@@ -174,7 +185,13 @@ td.is-right {
   background: none;
   color: inherit;
   font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   cursor: pointer;
+}
+
+.data-table__sort:hover {
+  color: var(--al-text);
 }
 
 .data-table__sort.is-right {
@@ -182,14 +199,19 @@ td.is-right {
 }
 
 .data-table__indicator {
-  color: var(--al-muted);
-  font-size: 11px;
+  color: #3f4a57;
+  font-size: 10px;
+}
+
+.data-table__indicator--on {
+  color: var(--al-accent);
 }
 
 .data-table__empty {
   height: 64px;
   text-align: center;
-  color: var(--al-muted);
+  color: var(--al-muted-dim);
+  font-size: 13px;
 }
 
 @media (max-width: 767px) {

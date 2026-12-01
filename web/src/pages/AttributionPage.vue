@@ -33,15 +33,13 @@ const MODELS: { value: AttributionModel; label: string; rule: string }[] = [
   },
 ]
 
-const model = computed({
-  get: () => shop.model,
-  set: (next: AttributionModel) => {
-    shop.setModel(next)
-    void load()
-  },
-})
-
 const explanation = computed(() => MODELS.find((m) => m.value === shop.model)?.rule ?? '')
+
+function select(model: AttributionModel): void {
+  if (shop.model === model) return
+  shop.setModel(model)
+  void load()
+}
 
 function load(): Promise<void> {
   return shop.load(filters)
@@ -58,6 +56,7 @@ const channelBar = computed(() =>
   barOptions({
     categories: (data.value?.channels ?? []).map((c) => titleCase(c.channel.replace(/_/g, ' '))),
     series: [{ name: 'Conversions', values: (data.value?.channels ?? []).map((c) => c.conversions) }],
+    horizontal: (data.value?.channels.length ?? 0) > 4,
   }),
 )
 
@@ -110,19 +109,9 @@ const rows = computed(() =>
 <template>
   <PageHeader title="Attribution" subtitle="Journey credit by model">
     <template #actions>
-      <el-select v-model="model" size="default" style="width: 180px" aria-label="Attribution model">
-        <el-option v-for="option in MODELS" :key="option.value" :label="option.label" :value="option.value" />
-      </el-select>
+      <span class="model-pill">{{ MODELS.find((m) => m.value === shop.model)?.label }}</span>
     </template>
   </PageHeader>
-
-  <el-alert
-    type="info"
-    :closable="false"
-    show-icon
-    title="Demo data — the attribution service connects in M5"
-    description="Numbers on this page come from the M1 fixture set, not from journey events in SQL Server."
-  />
 
   <FilterBar
     :from="filters.from"
@@ -133,132 +122,361 @@ const rows = computed(() =>
     @update:range="setRange"
   />
 
-  <p class="explanation al-body">
-    <strong>{{ MODELS.find((m) => m.value === shop.model)?.label }}</strong> — {{ explanation }}
-  </p>
-  <p v-if="shop.model === 'shapley'" class="al-caption">
-    Shapley is order-independent: a channel set earns the same credit whichever order the touches happened in.
-  </p>
-  <p v-if="data?.fallback" class="fallback">Every Shapley share was zero, so this report fell back to linear attribution.</p>
+  <div class="model-layout">
+    <aside class="models" aria-label="Attribution model">
+      <p class="models__label">Models</p>
+      <button
+        v-for="option in MODELS"
+        :key="option.value"
+        type="button"
+        class="model-card"
+        :class="{ 'model-card--active': shop.model === option.value }"
+        :aria-pressed="shop.model === option.value"
+        @click="select(option.value)"
+      >
+        <span class="model-card__head">
+          <span class="model-card__name">{{ option.label }}</span>
+          <span class="model-card__arrow" aria-hidden="true">→</span>
+        </span>
+        <span class="model-card__rule">{{ option.rule }}</span>
+      </button>
+      <p class="models__hint">Credit is recomputed for the selected range only.</p>
+    </aside>
 
-  <StateBlock v-if="loading" variant="loading" />
-  <StateBlock
-    v-else-if="errorState"
-    variant="error"
-    :title="errorState.title"
-    :message="errorState.message"
-    :trace-id="errorState.traceId"
-    @retry="load()"
-  />
-  <StateBlock
-    v-else-if="!data"
-    variant="empty"
-    title="No attribution yet"
-    message="Import journey events to see channel credit."
-  />
-
-  <template v-else>
-    <section class="summary-grid" aria-label="Attribution summary">
-      <div class="al-card summary-card">
-        <p class="al-caption">Attributed conversions</p>
-        <p class="summary-card__value">{{ formatNumber(data.totalConversions) }}</p>
+    <section class="detail" aria-label="Attribution results">
+      <div class="detail__intro">
+        <h2 class="detail__title">{{ MODELS.find((m) => m.value === shop.model)?.label }}</h2>
+        <p class="detail__rule">{{ explanation }}</p>
+        <p v-if="shop.model === 'shapley'" class="detail__note">
+          Shapley is order-independent: a channel set earns the same credit whichever order the touches happened in.
+        </p>
+        <p v-if="data?.fallback" class="detail__fallback">
+          Every Shapley share was zero, so this report fell back to linear attribution.
+        </p>
       </div>
-      <div class="al-card summary-card">
-        <p class="al-caption">Attributed value</p>
-        <p class="summary-card__value">{{ formatCurrency(data.totalValue) }}</p>
-      </div>
-      <div class="al-card summary-card">
-        <p class="al-caption">Unattributed conversions</p>
-        <p class="summary-card__value">{{ formatNumber(data.unattributed) }}</p>
-        <p class="al-caption">Conversions with no touch in the previous 30 days</p>
-      </div>
-    </section>
 
-    <p class="al-caption reconcile">
-      Journey conversions are measured separately from ad metrics, so these totals are not reconciled with the
-      Overview.
-    </p>
-
-    <section class="chart-grid">
-      <ChartCard title="Conversions by channel" :subtitle="formatDate(filters.from) + ' – ' + formatDate(filters.to)">
-        <BaseChart :option="channelBar" :summary="channelBarSummary" :height="300" :empty="data.channels.length === 0" />
-      </ChartCard>
-      <ChartCard title="Channel share" subtitle="Attributed conversions">
-        <BaseChart :option="channelDonut" :summary="channelDonutSummary" :height="300" :empty="data.channels.length === 0" />
-      </ChartCard>
-    </section>
-
-    <div class="al-card table-card">
-      <h2 class="al-section-title">Channel detail</h2>
-      <DataTable :columns="columns" :rows="rows" caption="Attribution by channel" row-key="channel" />
-    </div>
-
-    <ChartCard title="Touches per converting journey" subtitle="How many touches a converting visitor had">
-      <BaseChart
-        :option="touchOption"
-        :summary="touchSummary"
-        :height="260"
-        :empty="data.touchHistogram.length === 0"
+      <StateBlock v-if="loading" variant="loading" />
+      <StateBlock
+        v-else-if="errorState"
+        variant="error"
+        :title="errorState.title"
+        :message="errorState.message"
+        :trace-id="errorState.traceId"
+        @retry="load()"
       />
-    </ChartCard>
-  </template>
+      <StateBlock
+        v-else-if="!data"
+        variant="empty"
+        title="No attribution yet"
+        message="Import journey events to see channel credit."
+      />
+
+      <template v-else>
+        <section class="summary-grid" aria-label="Attribution summary">
+          <div class="al-card summary-card">
+            <p class="summary-card__label">Attributed conversions</p>
+            <p class="summary-card__value">{{ formatNumber(data.totalConversions) }}</p>
+          </div>
+          <div class="al-card summary-card">
+            <p class="summary-card__label">Attributed value</p>
+            <p class="summary-card__value">{{ formatCurrency(data.totalValue) }}</p>
+          </div>
+          <div class="al-card summary-card summary-card--muted">
+            <p class="summary-card__label">Unattributed conversions</p>
+            <p class="summary-card__value">{{ formatNumber(data.unattributed) }}</p>
+            <p class="summary-card__hint">No touch in the previous 30 days</p>
+          </div>
+        </section>
+
+        <ChartCard
+          title="Conversions by channel"
+          :subtitle="formatDate(filters.from) + ' – ' + formatDate(filters.to)"
+        >
+          <BaseChart :option="channelBar" :summary="channelBarSummary" :height="300" :empty="data.channels.length === 0" />
+        </ChartCard>
+
+        <div class="split">
+          <ChartCard title="Channel share" subtitle="Attributed conversions">
+            <BaseChart
+              :option="channelDonut"
+              :summary="channelDonutSummary"
+              :height="280"
+              :empty="data.channels.length === 0"
+            />
+          </ChartCard>
+
+          <div class="al-card table-card">
+            <header class="table-card__header">
+              <h2 class="table-card__title">Channel detail</h2>
+              <span class="table-card__meta">{{ data.channels.length }} channels</span>
+            </header>
+            <DataTable :columns="columns" :rows="rows" caption="Attribution by channel" row-key="channel" />
+          </div>
+        </div>
+
+        <p class="reconcile">
+          Journey conversions are measured separately from ad metrics, so these totals are not reconciled with the
+          Overview.
+        </p>
+
+        <ChartCard title="Touches per converting journey" subtitle="How many touches a converting visitor had">
+          <BaseChart
+            :option="touchOption"
+            :summary="touchSummary"
+            :height="240"
+            :empty="data.touchHistogram.length === 0"
+          />
+        </ChartCard>
+      </template>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.explanation {
+.model-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--al-accent);
+  background: var(--al-accent-soft);
+  border: 1px solid rgba(51, 153, 255, 0.3);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.model-layout {
+  display: grid;
+  grid-template-columns: 274px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.models {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  position: sticky;
+  top: calc(var(--al-topbar-height) + 14px);
+}
+
+.models__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #55606e;
+  padding: 0 2px 2px;
+}
+
+.models__hint {
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--al-muted-dim);
+  padding: 4px 2px 0;
+}
+
+.model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--al-border-solid);
+  background: var(--al-surface);
+  color: var(--al-muted);
+  cursor: pointer;
+  transition: border-color var(--al-motion), box-shadow var(--al-motion), background-color var(--al-motion);
+}
+
+.model-card:hover {
+  background: var(--al-surface-raised);
+  border-color: #2f3a48;
+}
+
+.model-card--active {
+  background: linear-gradient(180deg, rgba(51, 153, 255, 0.1) 0%, rgba(51, 153, 255, 0.03) 100%);
+  border-color: var(--al-accent);
+  box-shadow: var(--al-glow);
+}
+
+.model-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.model-card__name {
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--al-text);
 }
 
-.fallback {
+.model-card--active .model-card__name {
+  color: var(--al-accent);
+}
+
+.model-card__arrow {
+  color: #3f4a57;
+  font-size: 12px;
+}
+
+.model-card--active .model-card__arrow {
+  color: var(--al-accent);
+}
+
+.model-card__rule {
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--al-muted-dim);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.detail__intro {
+  padding: 2px 2px 0;
+}
+
+.detail__title {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--al-text);
+}
+
+.detail__rule {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--al-muted);
+}
+
+.detail__note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--al-muted-dim);
+}
+
+.detail__fallback {
+  margin-top: 6px;
+  font-size: 11.5px;
   color: var(--al-warning);
-  font-size: 13px;
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .summary-card {
-  padding: 16px 20px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+}
+
+.summary-card__label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--al-muted-dim);
 }
 
 .summary-card__value {
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 600;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--al-text);
 }
 
-.chart-grid {
+.summary-card__hint {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
+}
+
+.split {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 12px;
+  align-items: stretch;
 }
 
 .table-card {
-  padding: 16px 20px;
+  padding: 12px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   overflow: hidden;
+  min-width: 0;
+}
+
+.table-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.table-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.table-card__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .reconcile {
-  margin-top: -8px;
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--al-muted-dim);
+  padding: 0 2px;
 }
 
-@media (max-width: 1023px) {
-  .chart-grid {
+@media (max-width: 1100px) {
+  .model-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .models {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .models__label,
+  .models__hint {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .split {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 767px) {
+  .models {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .summary-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
   }
 }
 </style>

@@ -75,7 +75,7 @@ const trendOption = computed(() =>
     categories: categories.value,
     currency: true,
     series: [
-      { name: 'Spend', values: series.value.map((p) => p.spend), color: CHART_COLORS[0] },
+      { name: 'Spend', values: series.value.map((p) => p.spend), area: true, color: CHART_COLORS[0] },
       { name: 'Revenue', values: series.value.map((p) => p.revenue), area: true, color: CHART_COLORS[1] },
     ],
     markers: markers.value,
@@ -153,6 +153,7 @@ function back(): void {
         metric="spend"
         :change="spendChange"
         :sparkline="series.map((p) => p.spend)"
+        :accent="CHART_COLORS[0]"
       >
         <template #icon><Wallet /></template>
       </KpiCard>
@@ -162,6 +163,7 @@ function back(): void {
         metric="revenue"
         :change="revenueChange"
         :sparkline="series.map((p) => p.revenue)"
+        :accent="CHART_COLORS[1]"
       >
         <template #icon><Money /></template>
       </KpiCard>
@@ -171,6 +173,7 @@ function back(): void {
         metric="roas"
         :change="roasChange"
         :sparkline="series.map((p) => (p.spend > 0 ? p.revenue / p.spend : 0))"
+        :accent="CHART_COLORS[2]"
       >
         <template #icon><TrendCharts /></template>
       </KpiCard>
@@ -180,6 +183,7 @@ function back(): void {
         metric="conversions"
         :change="conversionsChange"
         :sparkline="series.map((p) => p.conversions)"
+        :accent="CHART_COLORS[4]"
       >
         <template #icon><DataLine /></template>
       </KpiCard>
@@ -199,7 +203,11 @@ function back(): void {
       <ChartCard title="Spend by ad" subtitle="Share of campaign spend">
         <BaseChart :option="adDonut" :summary="adDonutSummary" :height="280" :empty="(detail.ads.length ?? 0) === 0" />
       </ChartCard>
-      <ChartCard title="Ads" subtitle="Performance in the selected range">
+      <div class="al-card table-wrap">
+        <header class="table-wrap__header">
+          <h2 class="table-wrap__title">Ads</h2>
+          <span class="table-wrap__meta">{{ detail.ads.length }} ads</span>
+        </header>
         <DataTable
           :columns="adsColumns"
           :rows="asRows(detail.ads)"
@@ -207,27 +215,52 @@ function back(): void {
           row-key="adId"
           empty-text="No ads in this range"
         />
-      </ChartCard>
+      </div>
     </section>
   </template>
 </template>
 
 <style scoped>
 .crumb {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: 12px;
   align-items: start;
+}
+
+.table-wrap {
+  padding: 12px 12px 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.table-wrap__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 6px;
+}
+
+.table-wrap__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.table-wrap__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
 }
 
 @media (max-width: 1023px) {
@@ -243,7 +276,7 @@ function back(): void {
 @media (max-width: 767px) {
   .kpi-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 10px;
   }
 }
 </style>

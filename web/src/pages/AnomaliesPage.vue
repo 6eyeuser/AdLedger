@@ -49,6 +49,13 @@ const scatterSummary = computed(() => {
   return `${items.length} flagged campaign-days, ${above} above usual spend and ${items.length - above} below.`
 })
 
+function severity(score: unknown): 'high' | 'medium' | 'low' {
+  const value = Math.abs(Number(score) || 0)
+  if (value >= 4) return 'high'
+  if (value >= 3) return 'medium'
+  return 'low'
+}
+
 function openCampaign(key: string): void {
   void router.push(`/campaigns/${key}`)
 }
@@ -62,24 +69,22 @@ watch(filters, () => void load(), { deep: true })
 </script>
 
 <template>
-  <PageHeader title="Anomalies" subtitle="Unusual daily campaign spend" />
+  <PageHeader title="Anomalies" subtitle="Unusual daily campaign spend">
+    <template #actions>
+      <span v-if="anomalies.items.length > 0" class="count-pill">{{ anomalies.items.length }} flagged</span>
+    </template>
+  </PageHeader>
 
-  <el-alert
-    type="info"
-    :closable="false"
-    show-icon
-    title="Demo data — spend anomaly detection connects in M5"
-    description="Flags below are computed from the M1 fixtures with the spec's MAD test, not from live ingestion."
-  />
-
-  <FilterBar
-    :from="filters.from"
-    :to="filters.to"
-    :preset="preset"
-    :show-publisher="false"
-    @update:preset="applyPreset"
-    @update:range="setRange"
-  />
+  <section class="control-bar al-card" aria-label="Report controls">
+    <FilterBar
+      :from="filters.from"
+      :to="filters.to"
+      :preset="preset"
+      :show-publisher="false"
+      @update:preset="applyPreset"
+      @update:range="setRange"
+    />
+  </section>
 
   <StateBlock v-if="loading" variant="loading" />
   <StateBlock
@@ -103,6 +108,10 @@ watch(filters, () => void load(), { deep: true })
     </ChartCard>
 
     <div class="al-card table-card">
+      <header class="table-card__header">
+        <h2 class="table-card__title">Flagged campaign-days</h2>
+        <span class="table-card__meta">MAD-based detection</span>
+      </header>
       <DataTable
         :columns="columns"
         :rows="rows"
@@ -114,10 +123,13 @@ watch(filters, () => void load(), { deep: true })
         <template #cell-campaignName="{ row }">
           <RouterLink :to="`/campaigns/${String(row.campaignId)}`">{{ row.campaignName }}</RouterLink>
         </template>
+        <template #cell-score="{ value }">
+          <span class="score" :class="`score--${severity(value)}`">{{ Number(value).toFixed(2) }}</span>
+        </template>
         <template #cell-direction="{ value }">
-          <el-tag size="small" :type="value === 'above' ? 'danger' : 'warning'" effect="light">
+          <span class="dir" :class="value === 'above' ? 'dir--above' : 'dir--below'">
             {{ value === 'above' ? 'Above usual' : 'Below usual' }}
-          </el-tag>
+          </span>
         </template>
       </DataTable>
     </div>
@@ -125,8 +137,98 @@ watch(filters, () => void load(), { deep: true })
 </template>
 
 <style scoped>
+.count-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--al-danger);
+  background: var(--al-danger-soft);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.control-bar {
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #131923 0%, #11161d 100%);
+}
+
 .table-card {
-  padding: 8px 12px 12px;
+  padding: 12px 12px 8px;
   overflow: hidden;
+}
+
+.table-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 6px;
+}
+
+.table-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.table-card__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+
+.score--high {
+  color: var(--al-danger);
+  background: var(--al-danger-soft);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+.score--medium {
+  color: var(--al-warning);
+  background: var(--al-warning-soft);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.score--low {
+  color: var(--al-muted);
+  background: rgba(157, 168, 183, 0.1);
+  border-color: rgba(157, 168, 183, 0.2);
+}
+
+.dir {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.dir--above {
+  color: var(--al-danger);
+  background: var(--al-danger-soft);
+  border-color: rgba(248, 113, 113, 0.24);
+}
+
+.dir--below {
+  color: var(--al-warning);
+  background: var(--al-warning-soft);
+  border-color: rgba(251, 191, 36, 0.24);
 }
 </style>

@@ -41,46 +41,59 @@ defineEmits<{ retry: [] }>()
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 32px 16px;
+  gap: 7px;
+  padding: 34px 16px;
   text-align: center;
-  color: var(--al-muted);
+  color: var(--al-muted-dim);
+  border-radius: var(--al-radius-card);
+  border: 1px dashed var(--al-border-solid);
+  background: rgba(17, 22, 29, 0.5);
 }
 
 .state--loading {
   display: block;
   text-align: left;
-  padding: 12px 0;
+  padding: 16px 4px;
+  border: none;
+  background: transparent;
 }
 
 .state__icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--al-tint);
-  color: var(--al-primary);
-  font-size: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--al-accent-soft);
+  color: var(--al-accent);
+  font-size: 16px;
   font-weight: 600;
 }
 
 .state--error .state__icon {
-  background: #fef3f2;
+  background: var(--al-danger-soft);
   color: var(--al-danger);
+}
+
+.state--permission .state__icon,
+.state--not-found .state__icon {
+  background: rgba(157, 168, 183, 0.1);
+  color: var(--al-muted);
 }
 
 .state__title {
   font-weight: 600;
   color: var(--al-text);
+  font-size: 13.5px;
 }
 
 .state__message {
-  max-width: 44ch;
-  font-size: 14px;
+  max-width: 46ch;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
 .state__trace {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--al-mono);
 }
 </style>

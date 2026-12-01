@@ -8,13 +8,7 @@ import StateBlock from '../components/StateBlock.vue'
 import { useAssistantStore } from '../stores/assistant'
 import { useAuthStore } from '../stores/auth'
 import { toErrorState } from '../lib/errors'
-import {
-  formatCurrency,
-  formatNumber,
-  formatPercent,
-  formatRatio,
-  titleCase,
-} from '../lib/format'
+import { formatCurrency, formatNumber, formatPercent, formatRatio, titleCase } from '../lib/format'
 import { CHART_COLORS, barOptions, donutOptions, lineOptions } from '../lib/chartOptions'
 import type { AssistantMetric, AssistantOk } from '../api/types'
 
@@ -59,8 +53,7 @@ const tableColumns = computed<Column[]>(() => {
 })
 
 const tableRows = computed(() => {
-  const spec = ok.value?.spec
-  const metric = spec?.metrics[0]
+  const metric = ok.value?.spec?.metrics[0]
   return (ok.value?.rows ?? []).map((row, index) => ({
     id: index,
     label: String(row[0] ?? ''),
@@ -72,7 +65,10 @@ const chartKind = computed(() => {
   const spec = ok.value?.spec
   if (!spec) return 'bar'
   if (spec.dimension === 'date') return 'line'
-  if (spec.dimension === 'device' && ['spend', 'revenue', 'conversions', 'clicks', 'impressions'].includes(spec.metrics[0] ?? '')) {
+  if (
+    spec.dimension === 'device' &&
+    ['spend', 'revenue', 'conversions', 'clicks', 'impressions'].includes(spec.metrics[0] ?? '')
+  ) {
     return 'donut'
   }
   return 'bar'
@@ -112,6 +108,16 @@ const chartSummary = computed(() => {
   return `${spec.dimension} by ${metric}, ${rows.length} rows. ${parts.join(', ')}.`
 })
 
+const metaBadges = computed(() => {
+  const spec = ok.value?.spec
+  if (!spec) return []
+  return [
+    `Intent · ${titleCase(spec.dimension)}`,
+    `Metric · ${spec.metrics.join(', ')}`,
+    `${ok.value?.rows.length ?? 0} rows`,
+  ]
+})
+
 async function ask(text?: string): Promise<void> {
   const value = (text ?? question.value).trim()
   if (!value) return
@@ -127,8 +133,9 @@ function useExample(example: string): void {
 <template>
   <PageHeader title="Assistant" subtitle="Plain-English questions over your own tenant">
     <template #actions>
-      <el-tag v-if="parserMode === 'llm'" size="small" type="primary" effect="light" round>AI</el-tag>
-      <el-tag v-else size="small" effect="plain" round>Rules parser</el-tag>
+      <span class="mode-pill" :class="{ 'mode-pill--ai': parserMode === 'llm' }">
+        {{ parserMode === 'llm' ? 'AI parser' : 'Rules parser' }}
+      </span>
     </template>
   </PageHeader>
 
@@ -141,7 +148,7 @@ function useExample(example: string): void {
 
   <template v-else>
     <div class="al-card ask-card">
-      <label class="al-body ask-card__label" for="assistant-question">Your question</label>
+      <label class="ask-card__label" for="assistant-question">Your question</label>
       <div class="ask-card__row">
         <el-input
           id="assistant-question"
@@ -179,9 +186,12 @@ function useExample(example: string): void {
     </div>
 
     <template v-else-if="result">
-      <p v-if="result.status === 'ok'" class="interpretation al-body">
-        {{ result.interpretation }}
-      </p>
+      <div v-if="result.status === 'ok'" class="answer-head">
+        <p class="answer-head__text">{{ result.interpretation }}</p>
+        <div class="answer-head__badges">
+          <span v-for="badge in metaBadges" :key="badge" class="meta-badge">{{ badge }}</span>
+        </div>
+      </div>
 
       <StateBlock
         v-else
@@ -191,11 +201,18 @@ function useExample(example: string): void {
       />
 
       <template v-if="result.status === 'ok'">
-        <ChartCard title="Result" :subtitle="titleCase(result.spec.dimension) + ' · ' + result.spec.metrics.join(', ')">
+        <ChartCard
+          title="Result"
+          :subtitle="titleCase(result.spec.dimension) + ' · ' + result.spec.metrics.join(', ')"
+        >
           <BaseChart :option="chart" :summary="chartSummary" :height="280" :empty="result.rows.length === 0" />
         </ChartCard>
 
         <div class="al-card table-card">
+          <header class="table-card__header">
+            <h2 class="table-card__title">Rows</h2>
+            <span class="table-card__meta">{{ result.rows.length }} returned</span>
+          </header>
           <DataTable
             :columns="tableColumns"
             :rows="tableRows"
@@ -207,7 +224,7 @@ function useExample(example: string): void {
       </template>
     </template>
 
-    <div v-else class="al-card result-card">
+    <div v-else class="al-card result-card result-card--idle">
       <StateBlock
         variant="empty"
         title="Ask a question to begin"
@@ -218,15 +235,36 @@ function useExample(example: string): void {
 </template>
 
 <style scoped>
+.mode-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--al-muted);
+  border: 1px solid var(--al-border-strong);
+  background: var(--al-surface-raised);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.mode-pill--ai {
+  color: var(--al-accent);
+  background: var(--al-accent-soft);
+  border-color: rgba(51, 153, 255, 0.3);
+}
+
 .ask-card {
-  padding: 16px 20px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  background: linear-gradient(180deg, #131923 0%, #11161d 100%);
 }
 
 .ask-card__label {
-  font-weight: 500;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--al-muted-dim);
 }
 
 .ask-card__row {
@@ -234,41 +272,101 @@ function useExample(example: string): void {
   gap: 8px;
 }
 
+.ask-card__row :deep(.el-input__wrapper) {
+  min-height: 40px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
 }
 
 .chip {
-  padding: 6px 12px;
-  border: 1px solid var(--al-border);
+  padding: 5px 11px;
+  border: 1px solid var(--al-border-solid);
   border-radius: 999px;
   background: var(--al-surface);
   color: var(--al-muted);
-  font-size: 13px;
+  font-size: 11.5px;
   cursor: pointer;
-  transition: border-color var(--al-motion), color var(--al-motion), background-color var(--al-motion);
+  transition: border-color var(--al-motion), color var(--al-motion), background-color var(--al-motion),
+    box-shadow var(--al-motion);
 }
 
 .chip:hover {
-  border-color: var(--al-primary);
-  color: var(--al-primary);
-  background: var(--al-tint);
+  border-color: var(--al-accent);
+  color: var(--al-accent);
+  background: var(--al-accent-soft);
+  box-shadow: 0 0 0 1px rgba(51, 153, 255, 0.2);
 }
 
-.interpretation {
+.answer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+
+.answer-head__text {
+  font-size: 13px;
+  line-height: 19px;
   color: var(--al-text);
   font-weight: 500;
+  max-width: 70ch;
+}
+
+.answer-head__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meta-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--al-muted-dim);
+  border: 1px solid var(--al-border-solid);
+  background: var(--al-surface);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
 
 .result-card {
-  padding: 8px 20px;
+  padding: 10px 16px;
+}
+
+.result-card--idle {
+  padding: 6px 16px;
 }
 
 .table-card {
-  padding: 8px 12px 12px;
+  padding: 12px 12px 8px;
   overflow: hidden;
+}
+
+.table-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 6px;
+}
+
+.table-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.table-card__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 767px) {

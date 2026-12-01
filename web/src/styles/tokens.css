@@ -1,72 +1,145 @@
-﻿/* AdNexus minimalist design tokens */
+/* AdNexus — MUI X dark design tokens. Every component reads from these. */
 :root {
-  --al-page: #f8fafc;
-  --al-surface: #ffffff;
-  --al-border: #e2e8f0;
-  --al-border-strong: #cbd5e1;
+  /* Canvas and surfaces */
+  --al-page: #0b0e14;
+  --al-canvas-deep: #080b10;
+  --al-surface: #11161d;
+  --al-surface-raised: #151b24;
+  --al-surface-hover: #18202c;
+  --al-sidebar: #0d1117;
+  --al-topbar: #0d1117;
 
-  --al-sidebar: #ffffff;
-  --al-sidebar-text: #475569;
-  --al-sidebar-active: #eef2ff;
+  /* Lines */
+  --al-border: rgba(194, 224, 255, 0.08);
+  --al-border-solid: #1d242e;
+  --al-border-strong: #26303d;
+  --al-border-hairline: rgba(255, 255, 255, 0.06);
 
-  --al-text: #0f172a;
-  --al-muted: #64748b;
+  /* Type */
+  --al-text: #f3f6f9;
+  --al-muted: #9da8b7;
+  --al-muted-dim: #6b7785;
 
-  --al-accent: #4f46e5;
-  --al-accent-strong: #4338ca;
-  --al-accent-soft: #eef2ff;
+  /* Brand */
+  --al-accent: #3399ff;
+  --al-accent-strong: #66b2ff;
+  --al-accent-fill: #007fff;
+  --al-accent-soft: rgba(51, 153, 255, 0.12);
+  --al-accent-line: rgba(51, 153, 255, 0.35);
 
   --al-primary: var(--al-accent);
   --al-primary-hover: var(--al-accent-strong);
-  --al-tint: #f1f5f9;
-  --al-tint-strong: #e2e8f0;
+  --al-tint: #18202c;
+  --al-tint-strong: #1e2631;
 
-  --al-success: #15803d;
-  --al-success-soft: #ecfdf3;
-  --al-warning: #b45309;
-  --al-danger: #b91c1c;
-  --al-danger-soft: #fef3f2;
+  /* Status */
+  --al-success: #34d399;
+  --al-success-soft: rgba(52, 211, 153, 0.12);
+  --al-success-line: rgba(52, 211, 153, 0.3);
+  --al-warning: #fbbf24;
+  --al-warning-soft: rgba(251, 191, 36, 0.12);
+  --al-danger: #f87171;
+  --al-danger-soft: rgba(248, 113, 113, 0.12);
 
-  --al-chart-1: #4f46e5;
-  --al-chart-2: #0d9488;
-  --al-chart-3: #ea580c;
-  --al-chart-4: #db2777;
-  --al-chart-5: #64748b;
+  /* Chart series */
+  --al-chart-1: #4f7df3;
+  --al-chart-2: #fbbf24;
+  --al-chart-3: #f87171;
+  --al-chart-4: #38bdf8;
+  --al-chart-5: #34d399;
+  --al-chart-6: #fb923c;
 
-  --al-radius-card: 10px;
+  /* Shape and motion */
+  --al-radius-card: 12px;
   --al-radius-control: 8px;
-  --al-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --al-shadow-hover: 0 6px 16px rgba(15, 23, 42, 0.07);
-  --al-motion: 160ms ease;
+  --al-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --al-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --al-glow: 0 0 0 1px rgba(51, 153, 255, 0.35), 0 0 18px rgba(51, 153, 255, 0.14);
+  --al-motion: 180ms ease;
 
-  --al-sidebar-width: 232px;
-  --al-topbar-height: 56px;
-  --al-content-max: 1440px;
+  --al-sidebar-width: 240px;
+  --al-topbar-height: 58px;
+  --al-content-max: 1480px;
 
   --al-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --al-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Element Plus mapping */
+  /* Element Plus dark mapping */
   --el-color-primary: var(--al-accent);
-  --el-color-primary-light-3: #6366f1;
-  --el-color-primary-light-5: #818cf8;
-  --el-color-primary-light-7: #a5b4fc;
-  --el-color-primary-light-8: #c7d2fe;
-  --el-color-primary-light-9: var(--al-accent-soft);
-  --el-color-primary-dark-2: var(--al-accent-strong);
+  --el-color-primary-light-3: #66b2ff;
+  --el-color-primary-light-5: #8cc6ff;
+  --el-color-primary-light-7: #b3d9ff;
+  --el-color-primary-light-8: rgba(51, 153, 255, 0.28);
+  --el-color-primary-light-9: rgba(51, 153, 255, 0.12);
+  --el-color-primary-dark-2: var(--al-accent-fill);
   --el-color-success: var(--al-success);
   --el-color-warning: var(--al-warning);
   --el-color-danger: var(--al-danger);
   --el-color-error: var(--al-danger);
+  --el-color-info: var(--al-muted);
   --el-text-color-primary: var(--al-text);
   --el-text-color-regular: var(--al-muted);
   --el-text-color-secondary: var(--al-muted);
-  --el-border-color: var(--al-border);
-  --el-border-color-light: var(--al-border);
-  --el-border-color-lighter: var(--al-border);
+  --el-text-color-placeholder: var(--al-muted-dim);
+  --el-border-color: var(--al-border-strong);
+  --el-border-color-light: var(--al-border-solid);
+  --el-border-color-lighter: var(--al-border-solid);
+  --el-border-color-extra-light: var(--al-border);
+  --el-border-color-dark: #2f3a48;
   --el-border-radius-base: var(--al-radius-control);
+  --el-border-radius-small: 6px;
   --el-bg-color: var(--al-surface);
   --el-bg-color-page: var(--al-page);
+  --el-bg-color-overlay: #161c24;
   --el-fill-color-blank: var(--al-surface);
+  --el-fill-color: var(--al-surface-raised);
+  --el-fill-color-light: var(--al-surface-hover);
+  --el-fill-color-lighter: var(--al-surface-raised);
+  --el-fill-color-dark: #1e2631;
+  --el-fill-color-darker: #222b37;
+  --el-mask-color: rgba(8, 11, 16, 0.72);
+  --el-box-shadow-light: 0 8px 24px rgba(0, 0, 0, 0.5);
   --el-font-family: var(--al-font);
   --el-font-size-base: 14px;
+}
+
+/* Element Plus ships its own dark variables on html.dark; keep ours authoritative. */
+html.dark {
+  --el-color-primary: var(--al-accent);
+  --el-color-primary-light-3: #66b2ff;
+  --el-color-primary-light-5: #8cc6ff;
+  --el-color-primary-light-7: #b3d9ff;
+  --el-color-primary-light-8: rgba(51, 153, 255, 0.28);
+  --el-color-primary-light-9: rgba(51, 153, 255, 0.12);
+  --el-color-primary-dark-2: var(--al-accent-fill);
+  --el-color-success: var(--al-success);
+  --el-color-warning: var(--al-warning);
+  --el-color-danger: var(--al-danger);
+  --el-color-error: var(--al-danger);
+  --el-color-info: var(--al-muted);
+  --el-text-color-primary: var(--al-text);
+  --el-text-color-regular: var(--al-muted);
+  --el-text-color-secondary: var(--al-muted);
+  --el-text-color-placeholder: var(--al-muted-dim);
+  --el-text-color-disabled: #55606e;
+  --el-border-color: var(--al-border-strong);
+  --el-border-color-light: var(--al-border-solid);
+  --el-border-color-lighter: var(--al-border-solid);
+  --el-border-color-extra-light: var(--al-border);
+  --el-border-color-dark: #2f3a48;
+  --el-border-color-darker: #38434f;
+  --el-bg-color: var(--al-surface);
+  --el-bg-color-page: var(--al-page);
+  --el-bg-color-overlay: #161c24;
+  --el-fill-color-blank: var(--al-surface);
+  --el-fill-color: var(--al-surface-raised);
+  --el-fill-color-light: var(--al-surface-hover);
+  --el-fill-color-lighter: var(--al-surface-raised);
+  --el-fill-color-dark: #1e2631;
+  --el-fill-color-darker: #222b37;
+  --el-mask-color: rgba(8, 11, 16, 0.72);
+  --el-box-shadow-light: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --el-disabled-bg-color: #151b24;
+  --el-disabled-text-color: #55606e;
+  --el-disabled-border-color: var(--al-border-solid);
 }

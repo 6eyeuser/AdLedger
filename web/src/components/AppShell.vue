@@ -1,13 +1,24 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChatDotRound, Coin, DataLine, Menu, Setting, Share, TrendCharts, Warning } from '@element-plus/icons-vue'
+import {
+  ChatDotRound,
+  Coin,
+  DataLine,
+  Menu,
+  Setting,
+  Share,
+  SwitchButton,
+  TrendCharts,
+  Warning,
+} from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
 
 type Role = AppUser['role']
+type NavItem = { to: string; label: string; icon: unknown; roles: Role[] }
 
 const route = useRoute()
 const router = useRouter()
@@ -15,25 +26,44 @@ const auth = useAuthStore()
 const live = useLiveStore()
 const drawerOpen = ref(false)
 
-const nav: Array<{ to: string; label: string; icon: unknown; roles: Role[] }> = [
-  { to: '/overview', label: 'Overview', icon: TrendCharts, roles: ['Admin', 'Analyst', 'Viewer'] },
-  { to: '/campaigns', label: 'Campaigns', icon: DataLine, roles: ['Admin', 'Analyst', 'Viewer'] },
-  { to: '/attribution', label: 'Attribution', icon: Share, roles: ['Admin', 'Analyst', 'Viewer'] },
-  { to: '/anomalies', label: 'Anomalies', icon: Warning, roles: ['Admin', 'Analyst'] },
-  { to: '/sources', label: 'Data sources', icon: Coin, roles: ['Admin'] },
-  { to: '/assistant', label: 'Assistant', icon: ChatDotRound, roles: ['Admin', 'Analyst'] },
-  { to: '/settings', label: 'Settings', icon: Setting, roles: ['Admin'] },
+const groups: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: 'Analytics',
+    items: [
+      { to: '/overview', label: 'Overview', icon: TrendCharts, roles: ['Admin', 'Analyst', 'Viewer'] },
+      { to: '/campaigns', label: 'Campaigns', icon: DataLine, roles: ['Admin', 'Analyst', 'Viewer'] },
+    ],
+  },
+  {
+    label: 'Intelligence',
+    items: [
+      { to: '/attribution', label: 'Attribution', icon: Share, roles: ['Admin', 'Analyst', 'Viewer'] },
+      { to: '/anomalies', label: 'Anomalies', icon: Warning, roles: ['Admin', 'Analyst'] },
+      { to: '/assistant', label: 'Assistant', icon: ChatDotRound, roles: ['Admin', 'Analyst'] },
+    ],
+  },
+  {
+    label: 'Admin',
+    items: [
+      { to: '/sources', label: 'Data sources', icon: Coin, roles: ['Admin'] },
+      { to: '/settings', label: 'Settings', icon: Setting, roles: ['Admin'] },
+    ],
+  },
 ]
 
-const visibleNav = computed(() =>
-  nav.filter((item) => auth.role !== null && item.roles.includes(auth.role)),
+const visibleGroups = computed(() =>
+  groups
+    .map((group) => ({
+      label: group.label,
+      items: group.items.filter((item) => auth.role !== null && item.roles.includes(auth.role)),
+    }))
+    .filter((group) => group.items.length > 0),
 )
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdNexus')
 const simulated = import.meta.env.VITE_USE_MOCKS === 'true'
-const footerLabel = computed(() =>
-  simulated ? 'Mock mode · fixture data' : `SQL · v${live.dataVersion ?? 0}`,
-)
+const tenant = computed(() => auth.tenantName || 'Workspace')
+const initial = computed(() => (auth.user?.email ?? '?').charAt(0).toUpperCase())
 
 onMounted(() => {
   live.start()
@@ -73,25 +103,49 @@ async function signOut(): Promise<void> {
 
     <aside class="sidebar" :class="{ 'sidebar--open': drawerOpen }" aria-label="Main navigation">
       <div class="sidebar__brand">
-        <span class="sidebar__name">AdNexus</span>
-        <span class="sidebar__tagline">{{ auth.tenantName || 'Workspace' }}</span>
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" role="presentation">
+            <defs>
+              <linearGradient id="adnexus-mark" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#66b2ff" />
+                <stop offset="100%" stop-color="#007fff" />
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#adnexus-mark)" />
+            <path d="M10 22.5 16 9l6 13.5" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12.8 18h6.4" stroke="#fff" stroke-width="2.1" stroke-linecap="round" opacity="0.85" />
+          </svg>
+        </span>
+        <div class="brand__text">
+          <div class="brand__name-row">
+            <span class="brand__name">AdNexus</span>
+            <span class="brand__version">v1</span>
+          </div>
+          <span class="brand__tenant">{{ tenant }}</span>
+        </div>
       </div>
 
       <nav class="sidebar__nav">
-        <RouterLink
-          v-for="item in visibleNav"
-          :key="item.to"
-          :to="item.to"
-          class="sidebar__link"
-          :class="{ 'sidebar__link--active': isActive(item.to) }"
-          :aria-current="isActive(item.to) ? 'page' : undefined"
-        >
-          <el-icon :size="15"><component :is="item.icon" /></el-icon>
-          <span>{{ item.label }}</span>
-        </RouterLink>
+        <div v-for="group in visibleGroups" :key="group.label" class="nav-group">
+          <p class="nav-group__label">{{ group.label }}</p>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            class="sidebar__link"
+            :class="{ 'sidebar__link--active': isActive(item.to) }"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
+          >
+            <el-icon :size="15"><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </div>
       </nav>
 
-      <p class="sidebar__footer">{{ footerLabel }}</p>
+      <div class="sidebar__footer">
+        <span class="sidebar__status" aria-hidden="true" />
+        <span>SQL · RLS Active</span>
+      </div>
     </aside>
 
     <div v-if="drawerOpen" class="backdrop" @click="drawerOpen = false" />
@@ -102,24 +156,22 @@ async function signOut(): Promise<void> {
           <el-button class="topbar__menu" text aria-label="Open navigation" @click="drawerOpen = true">
             <el-icon :size="18"><Menu /></el-icon>
           </el-button>
-          <h1 class="topbar__title">{{ pageTitle }}</h1>
+          <p class="crumbs">
+            <span class="crumbs__root">Pages</span>
+            <span class="crumbs__sep" aria-hidden="true">/</span>
+            <span class="crumbs__current">{{ pageTitle }}</span>
+          </p>
         </div>
 
         <div class="topbar__right">
-          <span v-if="simulated" class="topbar__tag">Simulated</span>
-          <span v-if="auth.role" class="topbar__tag">{{ auth.role }}</span>
+          <span v-if="simulated" class="pill pill--muted">Simulated</span>
+          <span v-if="auth.role" class="pill pill--role">{{ auth.role }}</span>
           <LiveBadge />
-          <el-dropdown trigger="click">
-            <button type="button" class="topbar__user" aria-label="User menu">
-              <span class="topbar__email">{{ auth.user?.email }}</span>
-            </button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item disabled>{{ auth.user?.role }} · {{ auth.tenantName }}</el-dropdown-item>
-                <el-dropdown-item divided @click="signOut">Sign out</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <span class="user-chip" :title="auth.user?.email">
+            <span class="user-chip__avatar" aria-hidden="true">{{ initial }}</span>
+            <span class="user-chip__email">{{ auth.user?.email }}</span>
+          </span>
+          <el-button class="topbar__logout" size="small" :icon="SwitchButton" @click="signOut">Logout</el-button>
         </div>
       </header>
 
@@ -136,39 +188,70 @@ async function signOut(): Promise<void> {
   background: var(--al-page);
 }
 
+/* ------------------------------------------------------------------ sidebar */
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--al-sidebar-width);
-  background: var(--al-surface);
-  color: var(--al-muted);
-  border-right: 1px solid var(--al-border);
+  background: var(--al-sidebar);
+  border-right: 1px solid var(--al-border-solid);
   display: flex;
   flex-direction: column;
-  padding: 16px 10px;
+  padding: 14px 12px 12px;
   z-index: 30;
 }
 
 .sidebar__brand {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 16px;
+  border-bottom: 1px solid var(--al-border-solid);
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 12px rgba(51, 153, 255, 0.28));
+}
+
+.brand__text {
+  min-width: 0;
+  display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 10px 16px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--al-border);
+  gap: 1px;
 }
 
-.sidebar__name {
-  color: var(--al-text);
-  font-weight: 650;
+.brand__name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand__name {
+  color: #fff;
+  font-weight: 700;
   font-size: 15px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
-.sidebar__tagline {
+.brand__version {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+  color: var(--al-muted-dim);
+  padding: 0 5px;
+  border: 1px solid var(--al-border-strong);
+  border-radius: 999px;
+}
+
+.brand__tenant {
   font-size: 11px;
-  line-height: 16px;
-  color: var(--al-muted);
+  line-height: 15px;
+  color: var(--al-muted-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -177,10 +260,29 @@ async function signOut(): Promise<void> {
 .sidebar__nav {
   display: flex;
   flex-direction: column;
+  gap: 18px;
+  padding-top: 16px;
+  overflow-y: auto;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 
+.nav-group__label {
+  padding: 0 10px 6px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #55606e;
+}
+
 .sidebar__link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -194,24 +296,48 @@ async function signOut(): Promise<void> {
 }
 
 .sidebar__link:hover {
-  background: var(--al-tint);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--al-text);
 }
 
 .sidebar__link--active {
   background: var(--al-accent-soft);
-  color: var(--al-accent-strong);
+  color: var(--al-accent);
   font-weight: 600;
+}
+
+.sidebar__link--active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--al-accent);
+  box-shadow: 0 0 10px rgba(51, 153, 255, 0.6);
 }
 
 .sidebar__footer {
   margin-top: auto;
-  padding: 12px 10px 4px;
-  border-top: 1px solid var(--al-border);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 8px 2px;
+  border-top: 1px solid var(--al-border-solid);
   font-size: 11px;
-  color: var(--al-muted);
+  color: var(--al-muted-dim);
 }
 
+.sidebar__status {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--al-success);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+}
+
+/* ------------------------------------------------------------------- topbar */
 .main {
   margin-left: var(--al-sidebar-width);
   min-height: 100vh;
@@ -224,20 +350,21 @@ async function signOut(): Promise<void> {
   top: 0;
   z-index: 20;
   height: var(--al-topbar-height);
-  padding: 0 24px;
+  padding: 0 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: var(--al-surface);
-  border-bottom: 1px solid var(--al-border);
+  background: color-mix(in srgb, var(--al-topbar) 92%, transparent);
+  border-bottom: 1px solid var(--al-border-solid);
+  backdrop-filter: blur(6px);
 }
 
 .topbar__left,
 .topbar__right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -245,70 +372,116 @@ async function signOut(): Promise<void> {
   display: none;
 }
 
-.topbar__title {
-  font-size: 14px;
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.crumbs__root {
+  color: var(--al-muted-dim);
+  font-weight: 500;
+}
+
+.crumbs__sep {
+  color: #3a4553;
+}
+
+.crumbs__current {
+  color: var(--al-text);
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--al-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.topbar__tag {
+.pill {
   font-size: 11px;
-  color: var(--al-muted);
-  padding: 2px 6px;
-  border: 1px solid var(--al-border);
+  line-height: 20px;
+  font-weight: 600;
+  padding: 0 9px;
   border-radius: 999px;
-  background: var(--al-page);
+  border: 1px solid var(--al-border-strong);
+  color: var(--al-muted);
+  background: var(--al-surface-raised);
+  white-space: nowrap;
 }
 
-.topbar__user {
+.pill--role {
+  color: var(--al-accent);
+  border-color: rgba(51, 153, 255, 0.34);
+  background: var(--al-accent-soft);
+}
+
+.user-chip {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
-  border: 1px solid var(--al-border);
+  gap: 7px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--al-border-solid);
   border-radius: 999px;
-  background: var(--al-surface);
-  cursor: pointer;
-  color: var(--al-text);
+  background: var(--al-surface-raised);
   font-size: 12px;
+  color: var(--al-muted);
+  min-width: 0;
 }
 
-.topbar__user:hover {
-  border-color: var(--al-border-strong);
-  background: var(--al-tint);
+.user-chip__avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--al-accent-soft);
+  color: var(--al-accent);
+  font-size: 10px;
+  font-weight: 700;
 }
 
-.topbar__email {
-  max-width: 200px;
+.user-chip__email {
+  max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.topbar__logout {
+  background: transparent;
+  border-color: var(--al-border-solid);
+  color: var(--al-muted);
+}
+
+.topbar__logout:hover {
+  color: var(--al-text);
+  border-color: var(--al-border-strong);
+  background: var(--al-surface-hover);
+}
+
+/* ------------------------------------------------------------------ content */
 .content {
   flex: 1;
   width: 100%;
   max-width: var(--al-content-max);
-  padding: 24px;
+  padding: 22px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(17, 17, 17, 0.35);
+  background: rgba(3, 6, 10, 0.6);
   z-index: 25;
 }
 
-@media (max-width: 1023px) {
-  .topbar__email,
-  .topbar__tag {
+@media (max-width: 1180px) {
+  .user-chip__email,
+  .pill--muted {
     display: none;
   }
 }
@@ -317,6 +490,7 @@ async function signOut(): Promise<void> {
   .sidebar {
     transform: translateX(-100%);
     transition: transform var(--al-motion);
+    box-shadow: 24px 0 60px rgba(0, 0, 0, 0.6);
   }
 
   .sidebar--open {
@@ -328,7 +502,7 @@ async function signOut(): Promise<void> {
   }
 
   .topbar {
-    padding: 0 12px;
+    padding: 0 10px;
     gap: 8px;
   }
 
@@ -336,9 +510,13 @@ async function signOut(): Promise<void> {
     display: inline-flex;
   }
 
+  .topbar__logout {
+    display: none;
+  }
+
   .content {
-    padding: 16px;
-    gap: 16px;
+    padding: 14px;
+    gap: 12px;
   }
 }
 </style>

@@ -45,10 +45,10 @@ const actionChart = computed(() => {
   const series = [
     { name: 'Inserted', key: 'inserted' as const, color: CHART_COLORS[0] },
     { name: 'Changed', key: 'changed' as const, color: CHART_COLORS[1] },
-    { name: 'Unchanged', key: 'unchanged' as const, color: CHART_COLORS[4] },
-    { name: 'Stale', key: 'stale' as const, color: CHART_COLORS[2] },
-    { name: 'Duplicate', key: 'duplicate' as const, color: CHART_COLORS[3] },
-    { name: 'Rejected', key: 'rejected' as const, color: '#94A3B8' },
+    { name: 'Unchanged', key: 'unchanged' as const, color: CHART_COLORS[3] },
+    { name: 'Stale', key: 'stale' as const, color: CHART_COLORS[5] },
+    { name: 'Duplicate', key: 'duplicate' as const, color: CHART_COLORS[4] },
+    { name: 'Rejected', key: 'rejected' as const, color: CHART_COLORS[2] },
   ]
   return barOptions({
     categories,
@@ -104,9 +104,7 @@ onBeforeUnmount(() => {
 <template>
   <PageHeader title="Data sources" :subtitle="`Google and Meta accounts · demo today ${DEMO_TODAY}`">
     <template #actions>
-      <el-tag v-if="sourcesStore.activeBatches > 0" type="primary" effect="light" round>
-        {{ sourcesStore.activeBatches }} active
-      </el-tag>
+      <span v-if="sourcesStore.activeBatches > 0" class="active-pill">{{ sourcesStore.activeBatches }} active</span>
     </template>
   </PageHeader>
 
@@ -132,13 +130,18 @@ onBeforeUnmount(() => {
     <section class="source-grid" aria-label="Connected sources">
       <article v-for="source in sourcesStore.sources" :key="source.sourceId" class="al-card source-card">
         <header class="source-card__header">
-          <div>
-            <h2 class="al-section-title">{{ titleCase(source.publisher) }}</h2>
-            <p class="al-caption">Account {{ source.externalAccountId }}</p>
+          <div class="source-card__id">
+            <span class="source-card__glyph" :class="`source-card__glyph--${source.publisher}`" aria-hidden="true">{{
+              source.publisher === 'google' ? 'G' : 'M'
+            }}</span>
+            <div>
+              <h2 class="source-card__title">{{ titleCase(source.publisher) }}</h2>
+              <p class="source-card__account">Account {{ source.externalAccountId }}</p>
+            </div>
           </div>
           <StatusTag :status="source.lastSyncStatus" />
         </header>
-        <p class="al-caption">Last sync {{ formatDateTime(source.lastSyncAt) }}</p>
+        <p class="source-card__sync">Last sync {{ formatDateTime(source.lastSyncAt) }}</p>
         <div class="source-card__actions">
           <el-button
             v-if="auth.can.sync"
@@ -150,7 +153,7 @@ onBeforeUnmount(() => {
           >
             Sync last 7 days
           </el-button>
-          <span v-else class="al-caption">An Admin can start a sync.</span>
+          <span v-else class="source-card__hint">An Admin can start a sync.</span>
         </div>
       </article>
       <div v-if="sourcesStore.sources.length === 0" class="al-card source-card">
@@ -170,8 +173,8 @@ onBeforeUnmount(() => {
 
     <div class="al-card table-card">
       <header class="table-card__header">
-        <h2 class="al-section-title">Batch history</h2>
-        <span class="al-caption">Refreshes every 5 s while a batch is active</span>
+        <h2 class="table-card__title">Batch history</h2>
+        <span class="table-card__meta">Refreshes every 5 s while a batch is active</span>
       </header>
       <DataTable
         :columns="batchColumns"
@@ -191,21 +194,21 @@ onBeforeUnmount(() => {
 
       <div v-if="selected" class="batch-detail">
         <div class="batch-detail__header">
-          <h3 class="al-section-title">Batch {{ selected.batchId }}</h3>
+          <h3 class="batch-detail__title">Batch {{ selected.batchId }}</h3>
           <el-button size="small" text @click="selectedBatch = null">Close</el-button>
         </div>
-        <p class="al-caption">
+        <p class="batch-detail__meta">
           {{ titleCase(selected.publisher) }} · {{ selected.dateFrom }} → {{ selected.dateTo }} · started
           {{ formatDateTime(selected.startedAt) }} · finished {{ formatDateTime(selected.finishedAt) }}
         </p>
-        <p class="al-caption">
+        <p class="batch-detail__meta">
           Received {{ formatNumber(selected.received) }} · inserted {{ formatNumber(selected.inserted) }} · changed
           {{ formatNumber(selected.changed) }} · unchanged {{ formatNumber(selected.unchanged) }} · stale
           {{ formatNumber(selected.stale) }} · duplicate {{ formatNumber(selected.duplicate) }} · rejected
           {{ formatNumber(selected.rejected) }}
         </p>
         <p v-if="selected.error" class="batch-detail__error">{{ selected.error }}</p>
-        <p v-else class="al-caption">No error recorded for this batch.</p>
+        <p v-else class="batch-detail__meta">No error recorded for this batch.</p>
       </div>
 
       <div class="table-card__footer">
@@ -228,17 +231,27 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.active-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--al-accent);
+  background: var(--al-accent-soft);
+  border: 1px solid rgba(51, 153, 255, 0.3);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
 .source-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .source-card {
-  padding: 16px 20px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .source-card__header {
@@ -248,13 +261,64 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
+.source-card__id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.source-card__glyph {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.source-card__glyph--google {
+  color: var(--al-accent);
+  background: var(--al-accent-soft);
+  border-color: rgba(51, 153, 255, 0.28);
+}
+
+.source-card__glyph--meta {
+  color: var(--al-warning);
+  background: var(--al-warning-soft);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.source-card__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.source-card__account {
+  font-size: 11px;
+  color: var(--al-muted-dim);
+  font-family: var(--al-mono);
+}
+
+.source-card__sync {
+  font-size: 11px;
+  color: var(--al-muted-dim);
+}
+
 .source-card__actions {
   display: flex;
   justify-content: flex-end;
 }
 
+.source-card__hint {
+  font-size: 11px;
+  color: var(--al-muted-dim);
+}
+
 .table-card {
-  padding: 16px 12px 12px;
+  padding: 12px 12px 8px;
   overflow: hidden;
 }
 
@@ -263,27 +327,39 @@ onBeforeUnmount(() => {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 8px 8px;
+  padding: 0 4px 6px;
   flex-wrap: wrap;
+}
+
+.table-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.table-card__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
 }
 
 .table-card__footer {
   display: flex;
   justify-content: flex-end;
-  padding: 8px 4px 0;
+  padding: 8px 4px 2px;
 }
 
 .batch-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-family: var(--al-mono);
+  font-size: 11.5px;
+  color: var(--al-accent);
 }
 
 .batch-detail {
-  margin-top: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--al-border);
-  border-radius: var(--al-radius-control);
-  background: var(--al-page);
+  margin: 10px 4px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--al-border-strong);
+  border-radius: 9px;
+  background: var(--al-surface-raised);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -296,10 +372,22 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+.batch-detail__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.batch-detail__meta {
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--al-muted-dim);
+}
+
 .batch-detail__error {
   color: var(--al-danger);
-  font-size: 13px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-family: var(--al-mono);
   word-break: break-word;
 }
 

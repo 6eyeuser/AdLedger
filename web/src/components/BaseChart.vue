@@ -32,7 +32,7 @@ const showChart = computed(() => !props.loading && !props.empty && !props.error)
       <StateBlock v-else-if="empty" variant="empty" :message="emptyMessage" />
       <VChart v-else-if="showChart" :option="option" autoresize class="base-chart__chart" />
     </div>
-    <p class="al-caption base-chart__summary">{{ summary }}</p>
+    <p class="base-chart__summary">{{ summary }}</p>
   </div>
 </template>
 
@@ -56,5 +56,11 @@ const showChart = computed(() => !props.loading && !props.empty && !props.error)
 
 .base-chart__summary {
   margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--al-muted-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
