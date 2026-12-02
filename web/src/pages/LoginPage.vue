@@ -10,6 +10,7 @@ const route = useRoute()
 const email = ref('admin@northwind.test')
 const password = ref('AdLedger!2026')
 const fieldError = ref('')
+const showPassword = ref(false)
 const activeRole = ref('Admin')
 const mockMode = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -276,43 +277,68 @@ onBeforeUnmount(() => {
         </div>
 
         <form class="login__fields" novalidate @submit.prevent="submit">
-          <label class="login__label" for="email">Work email</label>
-          <el-input
-            id="email"
+          <label class="login__label" for="login-email">Work email</label>
+          <input
+            id="login-email"
             v-model="email"
+            class="login__input"
             type="email"
             name="email"
-            autocomplete="email"
-            size="large"
+            autocomplete="username"
+            inputmode="email"
+            spellcheck="false"
             placeholder="name@company.com"
           />
 
-          <label class="login__label" for="password">Password</label>
-          <el-input
-            id="password"
-            v-model="password"
-            type="password"
-            name="password"
-            show-password
-            autocomplete="current-password"
-            size="large"
-            placeholder="Password"
-            @keyup.enter="submit"
-          />
+          <label class="login__label" for="login-password">Password</label>
+          <div class="login__password">
+            <input
+              id="login-password"
+              v-model="password"
+              class="login__input login__input--password"
+              :type="showPassword ? 'text' : 'password'"
+              name="password"
+              autocomplete="current-password"
+              placeholder="Password"
+            />
+            <button
+              type="button"
+              class="login__eye"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                <path v-if="showPassword" d="M4 20 20 4" />
+              </svg>
+            </button>
+          </div>
 
           <p v-if="fieldError || auth.error" class="login__error" role="alert">
             {{ fieldError || auth.error }}
           </p>
 
-          <el-button
-            type="primary"
-            size="large"
-            native-type="submit"
-            :loading="auth.loading"
+          <button
+            type="submit"
             class="login__submit"
+            :disabled="auth.loading"
+            :aria-busy="auth.loading"
           >
-            {{ auth.loading ? 'Signing in…' : 'Sign in' }}
-          </el-button>
+            <span v-if="auth.loading" class="login__spinner" aria-hidden="true" />
+            <span>{{ auth.loading ? 'Signing in…' : 'Sign in' }}</span>
+          </button>
 
           <p v-if="mockMode" class="login__meta">
             Preview build · role pills fill the demo accounts only.
@@ -567,9 +593,70 @@ onBeforeUnmount(() => {
   margin-top: 0;
 }
 
-.login__fields :deep(.el-input__wrapper) {
-  background: var(--al-surface);
-  min-height: 42px;
+.login__input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--al-border-strong);
+  border-radius: var(--al-radius-control);
+  background: #11161d;
+  color: var(--al-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  caret-color: var(--al-accent);
+  appearance: none;
+  transition: border-color var(--al-motion), box-shadow var(--al-motion), background-color var(--al-motion);
+}
+
+.login__input::placeholder {
+  color: var(--al-muted-dim);
+}
+
+.login__input:hover {
+  border-color: #3a4553;
+}
+
+.login__input:focus {
+  outline: none;
+  border-color: #3399ff;
+  box-shadow: 0 0 0 3px rgba(51, 153, 255, 0.16);
+}
+
+.login__input--password {
+  padding-right: 46px;
+}
+
+.login__password {
+  position: relative;
+  display: flex;
+}
+
+.login__eye {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--al-muted-dim);
+  cursor: pointer;
+  transition: color var(--al-motion), background-color var(--al-motion);
+}
+
+.login__eye:hover {
+  color: var(--al-text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.login__eye:focus-visible {
+  outline: 2px solid var(--al-accent);
+  outline-offset: -2px;
 }
 
 .login__error {
@@ -586,15 +673,35 @@ onBeforeUnmount(() => {
 /* Primary button keeps the MUI blue fill, gains a specular sheen sweep. */
 .login__submit {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   margin-top: 10px;
   height: 42px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--al-radius-control);
+  background: #007fff;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.01em;
+  cursor: pointer;
   overflow: hidden;
   isolation: isolate;
   box-shadow: 0 6px 18px rgba(0, 127, 255, 0.22);
+  transition: background-color var(--al-motion), box-shadow var(--al-motion), transform var(--al-motion);
+}
+
+.login__submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.login__submit:disabled {
+  cursor: progress;
+  opacity: 0.9;
 }
 
 .login__submit::after {
@@ -616,15 +723,34 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-.login__submit:hover {
+.login__submit:hover:not(:disabled) {
+  background: #3399ff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 6px 20px rgba(0, 127, 255, 0.35);
 }
 
-.login__submit :deep(span) {
+.login__submit span {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login__spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: login-spin 700ms linear infinite;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .login__meta {
@@ -898,7 +1024,8 @@ onBeforeUnmount(() => {
   .showcase__line,
   .showcase__area,
   .showcase__fill,
-  .login__form {
+  .login__form,
+  .login__spinner {
     animation: none;
   }
 
@@ -912,20 +1039,15 @@ onBeforeUnmount(() => {
 }
 
 /* Chrome/Edge/Brave autofill repaints the field white and dark; keep the theme. */
-.login__fields :deep(input:-webkit-autofill),
-.login__fields :deep(input:-webkit-autofill:hover),
-.login__fields :deep(input:-webkit-autofill:focus),
-.login__fields :deep(input:-webkit-autofill:active) {
+.login__input:-webkit-autofill,
+.login__input:-webkit-autofill:hover,
+.login__input:-webkit-autofill:focus,
+.login__input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px #11161d inset !important;
   box-shadow: 0 0 0 1000px #11161d inset !important;
   -webkit-text-fill-color: #f3f6f9 !important;
   caret-color: #f3f6f9;
   transition: background-color 9999s ease-in-out 0s;
-}
-
-/* Keep typed or autofilled text clear of the reveal-password icon. */
-.login__fields :deep(.el-input__inner[type='password']) {
-  padding-right: 42px;
 }
 
 @media (max-width: 900px) {
