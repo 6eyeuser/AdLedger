@@ -5,6 +5,7 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/base.css'
 import App from './App.vue'
 import router from './router'
+import { vSpecular } from './directives/specular'
 
 async function bootstrap(): Promise<void> {
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
@@ -15,6 +16,7 @@ async function bootstrap(): Promise<void> {
   const app = createApp(App)
   app.use(createPinia())
   app.use(router)
+  app.directive('specular', vSpecular)
   app.mount('#app')
 }
 

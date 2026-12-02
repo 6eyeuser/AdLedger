@@ -16,7 +16,10 @@ export default defineConfig(({ mode }) => {
       Components({
         resolvers: [ElementPlusResolver(elementPlus)],
         dts: 'src/components.d.ts',
-        dirs: [],
+        dirs: ['src/components'],
+        extensions: ['.vue'],
+        deep: true,
+        include: [/src\/components\/.*\.vue$/, /src\/pages\/.*\.vue$/],
       }),
     ],
     server: {
