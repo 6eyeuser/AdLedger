@@ -24,9 +24,11 @@ function fill(option: (typeof demoRoles)[number]): void {
   password.value = option.password
   activeRole.value = option.role
   fieldError.value = ''
+  auth.error = null
 }
 
 async function submit(): Promise<void> {
+  if (auth.loading) return
   fieldError.value = ''
   if (!email.value.trim()) {
     fieldError.value = 'Enter your email address.'
@@ -279,7 +281,8 @@ onBeforeUnmount(() => {
             id="email"
             v-model="email"
             type="email"
-            autocomplete="username"
+            name="email"
+            autocomplete="email"
             size="large"
             placeholder="name@company.com"
           />
@@ -289,6 +292,7 @@ onBeforeUnmount(() => {
             id="password"
             v-model="password"
             type="password"
+            name="password"
             show-password
             autocomplete="current-password"
             size="large"
@@ -307,7 +311,7 @@ onBeforeUnmount(() => {
             :loading="auth.loading"
             class="login__submit"
           >
-            Sign in
+            {{ auth.loading ? 'Signing in…' : 'Sign in' }}
           </el-button>
 
           <p v-if="mockMode" class="login__meta">
@@ -421,7 +425,7 @@ onBeforeUnmount(() => {
 
 .login__form {
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -653,6 +657,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   display: block;
+  pointer-events: none;
 }
 
 .showcase__grid {
@@ -904,6 +909,23 @@ onBeforeUnmount(() => {
   .showcase__area {
     opacity: 1;
   }
+}
+
+/* Chrome/Edge/Brave autofill repaints the field white and dark; keep the theme. */
+.login__fields :deep(input:-webkit-autofill),
+.login__fields :deep(input:-webkit-autofill:hover),
+.login__fields :deep(input:-webkit-autofill:focus),
+.login__fields :deep(input:-webkit-autofill:active) {
+  -webkit-box-shadow: 0 0 0 1000px #11161d inset !important;
+  box-shadow: 0 0 0 1000px #11161d inset !important;
+  -webkit-text-fill-color: #f3f6f9 !important;
+  caret-color: #f3f6f9;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Keep typed or autofilled text clear of the reveal-password icon. */
+.login__fields :deep(.el-input__inner[type='password']) {
+  padding-right: 42px;
 }
 
 @media (max-width: 900px) {

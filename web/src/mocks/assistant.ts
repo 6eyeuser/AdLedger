@@ -1,4 +1,4 @@
-import type { AssistantMetric, AssistantResponse, AssistantSpec } from '../api/types'
+import type { AssistantChartSpec, AssistantMetric, AssistantResponse, AssistantSpec } from '../api/types'
 import { DEVICE_LABELS, dataset } from './dataset'
 import { byPublisher, campaignRows, rowsFor, round2, seriesFor, sumMetrics, toTotals } from './aggregate'
 import { addDays } from '../lib/dates'
@@ -164,5 +164,38 @@ export function answerQuestion(rawQuestion: string): AssistantResponse {
   const subject = dimension === 'date' ? `daily ${metric}` : `${dimensionPhrase} by ${metric}`
   const interpretation = `${ranking}${subject}, ${formatDate(spec.dateRange.from)} – ${formatDate(spec.dateRange.to)}.${notes.length ? ` (${notes.join('; ')}.)` : ''}`
 
-  return { status: 'ok', interpretation, spec, columns, rows }
+  const format: AssistantChartSpec['format'] = ['spend', 'revenue', 'cpc', 'cpa'].includes(metric)
+    ? 'currency'
+    : metric === 'ctr'
+      ? 'percent'
+      : metric === 'roas'
+        ? 'roas'
+        : 'number'
+
+  const chart: AssistantChartSpec = {
+    type: dimension === 'date' ? 'area' : dimension === 'device' ? 'donut' : 'bar',
+    title: `${titleCase(metric)} by ${titleCase(dimension)}`,
+    xKey: columns[0] ?? 'Dimension',
+    yKeys: columns[1] ? [columns[1]] : [],
+    format,
+  }
+
+  const top = rows[0]
+  const summary = top
+    ? `${String(top[0])} leads ${metric} with ${String(top[1])} across ${rows.length} rows.`
+    : 'No rows matched that question.'
+
+  return {
+    status: 'ok',
+    interpretation,
+    summary,
+    spec,
+    columns,
+    rows,
+    chart,
+    sql: null,
+    provider: 'local-fallback',
+    rowCount: rows.length,
+    latencyMs: 340,
+  }
 }

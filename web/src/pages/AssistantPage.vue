@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import PageHeader from '../components/PageHeader.vue'
-import ChartCard from '../components/ChartCard.vue'
-import BaseChart from '../components/BaseChart.vue'
-import DataTable, { type Column } from '../components/DataTable.vue'
 import StateBlock from '../components/StateBlock.vue'
+import AssistantChart from '../components/AssistantChart.vue'
 import { useAssistantStore } from '../stores/assistant'
 import { useAuthStore } from '../stores/auth'
 import { toErrorState } from '../lib/errors'
-import { formatCurrency, formatNumber, formatPercent, formatRatio, titleCase } from '../lib/format'
-import { CHART_COLORS, barOptions, donutOptions, lineOptions } from '../lib/chartOptions'
-import type { AssistantMetric, AssistantOk } from '../api/types'
+import type { AssistantChartSpec, AssistantOk } from '../api/types'
 
 const assistant = useAssistantStore()
 const auth = useAuthStore()
 const question = ref('')
+const showSql = ref(false)
 const parserMode = import.meta.env.VITE_PARSER ?? 'rules'
 
 const examples = [
@@ -22,111 +19,83 @@ const examples = [
   'Daily revenue for the last 14 days',
   'Spend by publisher this month',
   'Which device drove the most conversions?',
+  'Compare spend vs revenue by publisher over the last 30 days',
+  'Top 5 campaigns by ROAS',
+  'Daily conversion trend',
 ]
 
 const result = computed(() => assistant.result)
 const ok = computed(() => (result.value?.status === 'ok' ? (result.value as AssistantOk) : null))
 const errorState = computed(() => (assistant.error ? toErrorState(assistant.error) : null))
 
-function formatMetric(metric: AssistantMetric | undefined, value: number): string {
-  switch (metric) {
-    case 'spend':
-    case 'revenue':
-    case 'cpc':
-    case 'cpa':
-      return formatCurrency(value)
-    case 'ctr':
-      return formatPercent(value)
+const chart = computed<AssistantChartSpec>(() => {
+  const current = ok.value
+  if (current?.chart) return current.chart
+  const spec = current?.spec
+  const columns = current?.columns ?? ['Dimension', 'Value']
+  return {
+    type: spec?.dimension === 'date' ? 'area' : 'bar',
+    title: 'Result',
+    xKey: columns[0] ?? 'Dimension',
+    yKeys: columns[1] ? [columns[1]] : [],
+    format: 'number',
+  }
+})
+
+const provider = computed(() => ok.value?.provider ?? 'local-fallback')
+const rowCount = computed(() => ok.value?.rowCount ?? ok.value?.rows.length ?? 0)
+const latency = computed(() => ok.value?.latencyMs ?? 0)
+
+function formatValue(value: unknown, format = chart.value.format, columnIndex = 1): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (columnIndex === 0) return String(value)
+  const number = Number(value)
+  if (!Number.isFinite(number)) return String(value)
+  switch (format) {
+    case 'currency':
+      return number >= 1000
+        ? `$${(number / 1000).toFixed(number >= 10000 ? 0 : 1)}k`
+        : `$${number.toFixed(2)}`
+    case 'percent':
+      return `${Math.round(number * 100) / 100}%`
     case 'roas':
-      return formatRatio(value)
+      return `${Math.round(number * 100) / 100}x`
     default:
-      return formatNumber(value)
+      return number.toLocaleString('en-US', { maximumFractionDigits: 2 })
   }
 }
 
-const tableColumns = computed<Column[]>(() => {
-  const labels = ok.value?.columns ?? ['Dimension', 'Value']
-  return [
-    { key: 'label', label: labels[0] ?? 'Dimension' },
-    { key: 'value', label: labels[1] ?? 'Value', align: 'right' },
-  ]
-})
-
-const tableRows = computed(() => {
-  const metric = ok.value?.spec?.metrics[0]
-  return (ok.value?.rows ?? []).map((row, index) => ({
-    id: index,
-    label: String(row[0] ?? ''),
-    value: formatMetric(metric, Number(row[1] ?? 0)),
-  }))
-})
-
-const chartKind = computed(() => {
-  const spec = ok.value?.spec
-  if (!spec) return 'bar'
-  if (spec.dimension === 'date') return 'line'
-  if (
-    spec.dimension === 'device' &&
-    ['spend', 'revenue', 'conversions', 'clicks', 'impressions'].includes(spec.metrics[0] ?? '')
-  ) {
-    return 'donut'
-  }
-  return 'bar'
-})
-
-const chart = computed(() => {
-  const spec = ok.value?.spec
-  const rows = ok.value?.rows ?? []
-  const labels = rows.map((row) => String(row[0] ?? ''))
-  const values = rows.map((row) => Number(row[1] ?? 0))
-  const metric = spec?.metrics[0] ?? 'spend'
-  const currency = ['spend', 'revenue', 'cpc', 'cpa'].includes(metric)
-  if (chartKind.value === 'line') {
-    return lineOptions({
-      categories: labels,
-      currency,
-      series: [{ name: metric, values, color: CHART_COLORS[0], area: true }],
-    })
-  }
-  if (chartKind.value === 'donut') {
-    return donutOptions({ items: labels.map((label, index) => ({ label, value: values[index] ?? 0 })), currency })
-  }
-  return barOptions({
-    categories: labels,
-    horizontal: labels.length > 6,
-    currency,
-    series: [{ name: metric, values, color: CHART_COLORS[0] }],
-  })
-})
-
-const chartSummary = computed(() => {
-  const spec = ok.value?.spec
-  const rows = ok.value?.rows ?? []
-  if (!spec) return 'No result'
-  const metric = spec.metrics[0] ?? 'spend'
-  const parts = rows.slice(0, 5).map((row) => `${row[0]}: ${formatMetric(metric, Number(row[1] ?? 0))}`)
-  return `${spec.dimension} by ${metric}, ${rows.length} rows. ${parts.join(', ')}.`
-})
-
-const metaBadges = computed(() => {
-  const spec = ok.value?.spec
-  if (!spec) return []
-  return [
-    `Intent · ${titleCase(spec.dimension)}`,
-    `Metric · ${spec.metrics.join(', ')}`,
-    `${ok.value?.rows.length ?? 0} rows`,
-  ]
-})
-
 async function ask(text?: string): Promise<void> {
+  if (assistant.loading) return
   const value = (text ?? question.value).trim()
   if (!value) return
   question.value = value
+  showSql.value = false
   await assistant.ask(value)
 }
 
 function useExample(example: string): void {
   void ask(example)
+}
+
+function exportCsv(): void {
+  const current = ok.value
+  if (!current) return
+  const escape = (cell: unknown): string => {
+    const text = cell === null || cell === undefined ? '' : String(cell)
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  const lines = [current.columns.map(escape).join(',')]
+  for (const row of current.rows) {
+    lines.push(row.map(escape).join(','))
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `assistant-${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -147,14 +116,14 @@ function useExample(example: string): void {
   />
 
   <template v-else>
-    <div class="al-card ask-card">
+    <div class="al-card ask-card" v-specular>
       <label class="ask-card__label" for="assistant-question">Your question</label>
       <div class="ask-card__row">
         <el-input
           id="assistant-question"
           v-model="question"
           size="large"
-          placeholder="e.g. Top 5 campaigns by spend in the last 30 days"
+          placeholder="e.g. Compare spend vs revenue by publisher over the last 30 days"
           @keyup.enter="ask()"
         />
         <el-button type="primary" size="large" :loading="assistant.loading" @click="ask()">Ask</el-button>
@@ -181,54 +150,90 @@ function useExample(example: string): void {
       @retry="ask()"
     />
 
-    <div v-else-if="assistant.loading" class="al-card result-card">
-      <StateBlock variant="loading" />
+    <div v-else-if="assistant.loading" class="al-card answer-card answer-card--loading" aria-busy="true">
+      <div class="skeleton skeleton--title" />
+      <div class="skeleton skeleton--badges" />
+      <div class="skeleton skeleton--chart" />
+      <span class="loading-note">Asking Groq, validating the query and reading your tenant…</span>
     </div>
 
     <template v-else-if="result">
-      <div v-if="result.status === 'ok'" class="answer-head">
-        <p class="answer-head__text">{{ result.interpretation }}</p>
-        <div class="answer-head__badges">
-          <span v-for="badge in metaBadges" :key="badge" class="meta-badge">{{ badge }}</span>
-        </div>
-      </div>
-
       <StateBlock
-        v-else
+        v-if="result.status !== 'ok'"
         :variant="result.status === 'clarify' ? 'empty' : 'permission'"
         :title="result.status === 'clarify' ? 'Needs one more detail' : 'Not supported'"
         :message="result.message"
       />
 
-      <template v-if="result.status === 'ok'">
-        <ChartCard
-          title="Result"
-          :subtitle="titleCase(result.spec.dimension) + ' · ' + result.spec.metrics.join(', ')"
-        >
-          <BaseChart :option="chart" :summary="chartSummary" :height="280" :empty="result.rows.length === 0" />
-        </ChartCard>
+      <article v-else class="al-card answer-card" v-specular>
+        <header class="answer-head">
+          <div class="answer-head__copy">
+            <p class="answer-head__summary">{{ ok?.summary || ok?.interpretation }}</p>
+            <p v-if="ok?.summary" class="answer-head__interp">{{ ok?.interpretation }}</p>
+          </div>
+          <div class="answer-head__badges">
+            <span class="meta-badge" :class="{ 'meta-badge--groq': provider === 'groq' }">
+              {{ provider === 'groq' ? 'Groq AI' : 'Local' }}
+            </span>
+            <span class="meta-badge">{{ rowCount }} rows</span>
+            <span class="meta-badge">{{ latency }} ms</span>
+            <button
+              v-if="ok?.sql"
+              type="button"
+              class="sql-toggle"
+              :aria-expanded="showSql"
+              @click="showSql = !showSql"
+            >
+              {{ showSql ? 'Hide SQL' : 'View SQL' }}
+            </button>
+          </div>
+        </header>
 
-        <div class="al-card table-card">
-          <header class="table-card__header">
-            <h2 class="table-card__title">Rows</h2>
-            <span class="table-card__meta">{{ result.rows.length }} returned</span>
+        <pre v-if="showSql && ok?.sql" class="sql-block"><code>{{ ok.sql }}</code></pre>
+
+        <AssistantChart :chart="chart" :columns="ok?.columns ?? []" :rows="ok?.rows ?? []" :height="290" />
+
+        <section class="answer-table">
+          <header class="answer-table__head">
+            <h2 class="answer-table__title">Result rows</h2>
+            <div class="answer-table__actions">
+              <span class="answer-table__meta">{{ rowCount }} returned · capped at 50</span>
+              <button type="button" class="answer-table__export" @click="exportCsv">Export CSV</button>
+            </div>
           </header>
-          <DataTable
-            :columns="tableColumns"
-            :rows="tableRows"
-            caption="Assistant result"
-            row-key="id"
-            empty-text="No rows for this request"
-          />
-        </div>
-      </template>
+          <div class="answer-table__scroll">
+            <table v-if="(ok?.rows.length ?? 0) > 0">
+              <caption class="al-visually-hidden">Assistant result rows</caption>
+              <thead>
+                <tr>
+                  <th v-for="(column, index) in ok?.columns ?? []" :key="column" scope="col" :class="{ 'is-num': index > 0 }">
+                    {{ column }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, rowIndex) in ok?.rows ?? []" :key="rowIndex">
+                  <td
+                    v-for="(cell, cellIndex) in row"
+                    :key="cellIndex"
+                    :class="{ 'is-num': cellIndex > 0 }"
+                  >
+                    {{ formatValue(cell, chart.format, cellIndex) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="answer-table__empty">No rows came back for this question.</p>
+          </div>
+        </section>
+      </article>
     </template>
 
     <div v-else class="al-card result-card result-card--idle">
       <StateBlock
         variant="empty"
         title="Ask a question to begin"
-        message="Reports are limited to this tenant, 1 to 5 metrics, campaign, publisher, date or device, and 50 rows."
+        message="Reports are limited to this tenant. Every SQL query is read-only, capped at 50 rows and scoped by row-level security."
       />
     </div>
   </template>
@@ -252,19 +257,18 @@ function useExample(example: string): void {
 }
 
 .ask-card {
+  position: relative;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: linear-gradient(155deg, rgba(22, 29, 41, 0.78) 0%, rgba(13, 17, 24, 0.70) 100%);
+  background: linear-gradient(155deg, rgba(22, 29, 41, 0.78) 0%, rgba(13, 17, 24, 0.7) 100%);
   -webkit-backdrop-filter: blur(10px) saturate(135%);
   backdrop-filter: blur(10px) saturate(135%);
-  border: 1px solid rgba(194, 224, 255, 0.10);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 8px 24px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(194, 224, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.35);
   border-radius: var(--al-radius-card);
-  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+  transition: border-color var(--al-motion), box-shadow var(--al-motion);
 }
 
 .ask-card::before {
@@ -272,6 +276,7 @@ function useExample(example: string): void {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  border-radius: inherit;
   background: radial-gradient(
     320px circle at var(--mx, 50%) var(--my, 50%),
     rgba(51, 153, 255, 0.11),
@@ -288,10 +293,7 @@ function useExample(example: string): void {
 
 .ask-card:hover {
   border-color: rgba(51, 153, 255, 0.38);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
 .ask-card > * {
@@ -341,25 +343,47 @@ function useExample(example: string): void {
   box-shadow: 0 0 0 1px rgba(51, 153, 255, 0.2);
 }
 
+.answer-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  background: linear-gradient(155deg, rgba(22, 29, 41, 0.78) 0%, rgba(13, 17, 24, 0.7) 100%);
+  border: 1px solid rgba(194, 224, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
 .answer-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 0 2px;
 }
 
-.answer-head__text {
-  font-size: 13px;
-  line-height: 19px;
+.answer-head__copy {
+  min-width: 0;
+  max-width: 74ch;
+}
+
+.answer-head__summary {
+  font-size: 13.5px;
+  line-height: 20px;
   color: var(--al-text);
-  font-weight: 500;
-  max-width: 70ch;
+  font-weight: 550;
+}
+
+.answer-head__interp {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--al-muted-dim);
 }
 
 .answer-head__badges {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -371,9 +395,195 @@ function useExample(example: string): void {
   color: var(--al-muted-dim);
   border: 1px solid var(--al-border-solid);
   background: var(--al-surface);
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
+}
+
+.meta-badge--groq {
+  color: var(--al-accent);
+  border-color: rgba(51, 153, 255, 0.32);
+  background: var(--al-accent-soft);
+}
+
+.sql-toggle {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--al-muted);
+  border: 1px solid var(--al-border-solid);
+  background: var(--al-surface);
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color var(--al-motion), border-color var(--al-motion), background-color var(--al-motion);
+}
+
+.sql-toggle:hover {
+  color: var(--al-accent);
+  border-color: var(--al-accent);
+  background: var(--al-accent-soft);
+}
+
+.sql-block {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(194, 224, 255, 0.1);
+  background: rgba(7, 10, 15, 0.82);
+  color: #b7c6d8;
+  font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 17px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.answer-table {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 12px;
+}
+
+.answer-table__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+
+.answer-table__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--al-text);
+}
+
+.answer-table__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.answer-table__meta {
+  font-size: 10.5px;
+  color: var(--al-muted-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-table__export {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--al-muted);
+  border: 1px solid var(--al-border-solid);
+  background: var(--al-surface);
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color var(--al-motion), border-color var(--al-motion), background-color var(--al-motion);
+}
+
+.answer-table__export:hover {
+  color: var(--al-accent);
+  border-color: var(--al-accent);
+  background: var(--al-accent-soft);
+}
+
+.answer-table__scroll {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--al-border-solid);
+  border-radius: 10px;
+}
+
+.answer-table__scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.answer-table__scroll th,
+.answer-table__scroll td {
+  padding: 7px 11px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+
+.answer-table__scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgba(13, 17, 24, 0.97);
+  color: var(--al-muted-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.answer-table__scroll td {
+  color: var(--al-muted);
+}
+
+.answer-table__scroll td:first-child {
+  color: var(--al-text);
+}
+
+.answer-table__scroll .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-table__empty {
+  padding: 22px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--al-muted-dim);
+}
+
+.answer-card--loading {
+  gap: 12px;
+  padding: 18px;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.04) 20%,
+    rgba(255, 255, 255, 0.09) 40%,
+    rgba(255, 255, 255, 0.04) 60%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.25s ease-in-out infinite;
+}
+
+.skeleton--title {
+  height: 18px;
+  width: min(560px, 78%);
+}
+
+.skeleton--badges {
+  height: 12px;
+  width: 180px;
+}
+
+.skeleton--chart {
+  height: 230px;
+}
+
+.loading-note {
+  font-size: 11px;
+  color: var(--al-muted-dim);
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
 }
 
 .result-card {
@@ -384,29 +594,15 @@ function useExample(example: string): void {
   padding: 6px 16px;
 }
 
-.table-card__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 4px 6px;
-}
-
-.table-card__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--al-text);
-}
-
-.table-card__meta {
-  font-size: 10.5px;
-  color: var(--al-muted-dim);
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 767px) {
   .ask-card__row {
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
   }
 }
 </style>

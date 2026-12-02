@@ -920,14 +920,33 @@ components:
       properties:
         question: { type: string, minLength: 1, maxLength: 500 }
 
+    AssistantChartSpec:
+      type: object
+      required: [type, title, xKey, yKeys, format]
+      properties:
+        type:
+          type: string
+          enum: [bar, horizontal_bar, line, area, donut, kpi, table]
+        title: { type: string }
+        xKey: { type: string }
+        yKeys:
+          type: array
+          items: { type: string }
+        format:
+          type: string
+          enum: [currency, percent, roas, number]
+
     AssistantOk:
       type: object
-      required: [status, interpretation, spec, columns, rows]
+      required: [status, interpretation, columns, rows, chart, provider]
       properties:
         status: { type: string, enum: [ok] }
         interpretation: { type: string }
+        summary: { type: string }
         spec:
-          $ref: '#/components/schemas/AssistantSpec'
+          allOf:
+            - $ref: '#/components/schemas/AssistantSpec'
+          nullable: true
         columns:
           type: array
           items: { type: string }
@@ -936,6 +955,20 @@ components:
           items:
             type: array
             items: {}
+        chart:
+          $ref: '#/components/schemas/AssistantChartSpec'
+        sql:
+          type: string
+          nullable: true
+        provider:
+          type: string
+          enum: [groq, local-fallback]
+        rowCount:
+          type: integer
+          minimum: 0
+        latencyMs:
+          type: integer
+          minimum: 0
 
     AssistantRefusal:
       type: object

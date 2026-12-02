@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AdLedger.Api.Auth;
@@ -16,6 +17,8 @@ public sealed class AnalyticsController(
     ReportRepository reports,
     TenantRepository tenants,
     ReportCache cache,
+    GroqAssistantClient groq,
+    AssistantSqlExecutor sqlExecutor,
     ILogger<AnalyticsController> logger) : ControllerBase
 {
     private static readonly HashSet<string> ValidModels = new(StringComparer.Ordinal)
@@ -109,14 +112,66 @@ public sealed class AnalyticsController(
             return ReportFormatting.BadRequestProblem(HttpContext, "Question must be between 1 and 500 characters.");
         }
 
-        var defaultToday = Environment.GetEnvironmentVariable("DEMO_TODAY")
-            ?? DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var referenceToday = ResolveReferenceToday();
+        var tenantId = User.TenantId();
+        var stopwatch = Stopwatch.StartNew();
 
-        var referenceToday = DateOnly.TryParseExact(defaultToday, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var parsedToday)
-            ? parsedToday
-            : DateOnly.FromDateTime(DateTime.UtcNow);
+        if (groq.IsConfigured)
+        {
+            try
+            {
+                var draft = await groq.GenerateAsync(body.Question, referenceToday, cancellationToken);
+                if (draft is not null)
+                {
+                    if (!AssistantSqlSafety.TryValidate(draft.Sql, out var safeSql, out var reason))
+                    {
+                        logger.LogWarning("assistant_groq_sql_rejected reason={Reason}", reason);
+                    }
+                    else
+                    {
+                        var table = await sqlExecutor.ExecuteAsync(tenantId, safeSql, cancellationToken);
+                        var chart = AssistantChartBuilder.Ensure(draft.Chart, table.Columns, table.Rows);
+                        var summary = AssistantChartBuilder.Summarize(table.Columns, table.Rows, chart);
+                        return Ok(new AssistantAnswer(
+                            "ok",
+                            string.IsNullOrWhiteSpace(draft.Explanation) ? summary : draft.Explanation!,
+                            summary,
+                            null,
+                            table.Columns,
+                            table.Rows,
+                            chart,
+                            safeSql,
+                            "groq",
+                            table.Rows.Count,
+                            stopwatch.ElapsedMilliseconds));
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "assistant_groq_failed; falling back to local rules");
+            }
+        }
 
+        return await LocalAssistantAsync(body.Question, referenceToday, tenantId, stopwatch, cancellationToken);
+    }
+
+    /// <summary>
+    /// The four-rule parser stays as the guaranteed path: no key, Groq error, a
+    /// rejected query or a failed execution all answer here instead of a 500.
+    /// </summary>
+    private async Task<IActionResult> LocalAssistantAsync(
+        string question,
+        DateOnly referenceToday,
+        int tenantId,
+        Stopwatch stopwatch,
+        CancellationToken cancellationToken)
+    {
+        var defaultToday = referenceToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         JsonElement parsed;
         var analyticsUrl = Environment.GetEnvironmentVariable("ANALYTICS_URL");
         if (string.IsNullOrWhiteSpace(analyticsUrl) ||
@@ -124,7 +179,7 @@ public sealed class AnalyticsController(
         {
             // The Python analytics container is not part of the EC2 deployment, so
             // parse the question in-process instead of failing the page.
-            using var local = JsonDocument.Parse(AssistantRulesParser.Parse(body.Question, referenceToday));
+            using var local = JsonDocument.Parse(AssistantRulesParser.Parse(question, referenceToday));
             parsed = local.RootElement.Clone();
         }
         else
@@ -134,7 +189,7 @@ public sealed class AnalyticsController(
                 var client = CreateAnalyticsClient();
                 using var response = await client.PostAsJsonAsync(
                     "/internal/assistant/parse",
-                    new { question = body.Question, today = defaultToday },
+                    new { question, today = defaultToday },
                     cancellationToken);
 
                 response.EnsureSuccessStatusCode();
@@ -143,7 +198,7 @@ public sealed class AnalyticsController(
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "analytics_service_unavailable endpoint=assistant; parsing locally");
-                using var local = JsonDocument.Parse(AssistantRulesParser.Parse(body.Question, referenceToday));
+                using var local = JsonDocument.Parse(AssistantRulesParser.Parse(question, referenceToday));
                 parsed = local.RootElement.Clone();
             }
         }
@@ -168,7 +223,6 @@ public sealed class AnalyticsController(
         var sortDir = spec.GetProperty("sort").GetProperty("dir").GetString() ?? "desc";
         var limit = Math.Clamp(spec.GetProperty("limit").GetInt32(), 1, 50);
 
-        var tenantId = User.TenantId();
         var columns = new List<string> { dimension };
         columns.AddRange(metrics);
 
@@ -206,14 +260,29 @@ public sealed class AnalyticsController(
             }
         }
 
-        return Ok(new
-        {
-            status = "ok",
-            interpretation = parsed.GetProperty("interpretation").GetString(),
+        var chart = AssistantChartBuilder.FromSpec(dimension, metrics, columns, rows);
+        return Ok(new AssistantAnswer(
+            "ok",
+            parsed.GetProperty("interpretation").GetString() ?? string.Empty,
+            AssistantChartBuilder.Summarize(columns, rows, chart),
             spec,
             columns,
             rows,
-        });
+            chart,
+            null,
+            "local-fallback",
+            rows.Count,
+            stopwatch.ElapsedMilliseconds));
+    }
+
+    private static DateOnly ResolveReferenceToday()
+    {
+        var configured = Environment.GetEnvironmentVariable("DEMO_TODAY")
+            ?? DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        return DateOnly.TryParseExact(configured, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed
+            : DateOnly.FromDateTime(DateTime.UtcNow);
     }
 
     private sealed record AttributionJourney(List<string> Touches, bool Converted, double Value);
@@ -423,6 +492,19 @@ public sealed class AnalyticsController(
 
         return row;
     }
+
+    public sealed record AssistantAnswer(
+        string Status,
+        string Interpretation,
+        string? Summary,
+        JsonElement? Spec,
+        IReadOnlyList<string> Columns,
+        IReadOnlyList<object?[]> Rows,
+        AssistantChartSpec Chart,
+        string? Sql,
+        string Provider,
+        int RowCount,
+        long LatencyMs);
 
     public sealed record AssistantQueryRequest(string Question);
 }

@@ -999,13 +999,29 @@ export interface components {
         AssistantRequest: {
             question: string;
         };
+        AssistantChartSpec: {
+            /** @enum {string} */
+            type: "bar" | "horizontal_bar" | "line" | "area" | "donut" | "kpi" | "table";
+            title: string;
+            xKey: string;
+            yKeys: string[];
+            /** @enum {string} */
+            format: "currency" | "percent" | "roas" | "number";
+        };
         AssistantOk: {
             /** @enum {string} */
             status: "ok";
             interpretation: string;
-            spec: components["schemas"]["AssistantSpec"];
+            summary?: string;
+            spec?: components["schemas"]["AssistantSpec"] | null;
             columns: string[];
             rows: unknown[][];
+            chart: components["schemas"]["AssistantChartSpec"];
+            sql?: string | null;
+            /** @enum {string} */
+            provider: "groq" | "local-fallback";
+            rowCount?: number;
+            latencyMs?: number;
         };
         AssistantRefusal: {
             /** @enum {string} */
