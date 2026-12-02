@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import HeatSurface from '../components/HeatSurface.vue'
-import ShapeGrid from '../components/ShapeGrid.vue'
+import Galaxy from '../components/Galaxy.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -44,191 +44,22 @@ async function submit(): Promise<void> {
   await router.push(redirect)
 }
 
-/* ------------------------------------------------ interactive cursor matrix */
-interface MatrixNode {
-  col: number
-  row: number
-  x: number
-  y: number
-  sx: number
-  sy: number
-  level: number
-}
-
-const stageRef = ref<HTMLElement | null>(null)
-const canvasRef = ref<HTMLCanvasElement | null>(null)
-
-let frame = 0
-let ctx: CanvasRenderingContext2D | null = null
-let observer: ResizeObserver | null = null
-let nodes: MatrixNode[] = []
-let cols = 0
-let rows = 0
-let spacing = 28
-let stageWidth = 0
-let stageHeight = 0
-let elapsed = 0
-let previousTime = 0
-
-const pointer = { x: 0, y: 0, active: false }
-const reducedMotion =
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-function measure(): void {
-  const stage = stageRef.value
-  const canvas = canvasRef.value
-  if (!stage || !canvas || !ctx) return
-
-  const rect = stage.getBoundingClientRect()
-  stageWidth = rect.width
-  stageHeight = rect.height
-  if (stageWidth === 0 || stageHeight === 0) return
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
-  canvas.width = Math.round(stageWidth * dpr)
-  canvas.height = Math.round(stageHeight * dpr)
-  canvas.style.width = `${stageWidth}px`
-  canvas.style.height = `${stageHeight}px`
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-
-  spacing = stageWidth < 520 ? 30 : 28
-  cols = Math.max(2, Math.floor(stageWidth / spacing))
-  rows = Math.max(2, Math.floor(stageHeight / spacing))
-  const originX = (stageWidth - (cols - 1) * spacing) / 2
-  const originY = (stageHeight - (rows - 1) * spacing) / 2
-
-  nodes = []
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const x = originX + col * spacing
-      const y = originY + row * spacing
-      nodes.push({ col, row, x, y, sx: x, sy: y, level: 0 })
-    }
-  }
-
-  if (reducedMotion) drawStatic()
-}
-
-function drawStatic(): void {
-  if (!ctx || stageWidth === 0) return
-  ctx.clearRect(0, 0, stageWidth, stageHeight)
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.18)'
-  for (const node of nodes) {
-    ctx.beginPath()
-    ctx.arc(node.x, node.y, 1.35, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
-function draw(now: number): void {
-  if (!ctx) return
-  if (stageWidth === 0) return
-
-  const delta = previousTime ? Math.min(now - previousTime, 48) : 16
-  previousTime = now
-  elapsed += delta
-
-  const ambientX = stageWidth * (0.5 + 0.3 * Math.sin(elapsed * 0.00022))
-  const ambientY = stageHeight * (0.46 + 0.28 * Math.cos(elapsed * 0.00018 + 1.1))
-  const targetX = pointer.active ? pointer.x : ambientX
-  const targetY = pointer.active ? pointer.y : ambientY
-
-  const radius = 168
-  ctx.clearRect(0, 0, stageWidth, stageHeight)
-
-  for (const node of nodes) {
-    const dx = targetX - node.x
-    const dy = targetY - node.y
-    const distance = Math.sqrt(dx * dx + dy * dy)
-    const influence = Math.max(0, 1 - distance / radius)
-    node.level += (influence - node.level) * 0.12
-    node.sx = node.x + dx * 0.04 * node.level
-    node.sy = node.y + dy * 0.04 * node.level
-  }
-
-  // Hairline links between active neighbours only.
-  ctx.lineWidth = 1
-  for (const node of nodes) {
-    if (node.level < 0.14) continue
-    const right = node.col + 1 < cols ? nodes[node.row * cols + node.col + 1] : undefined
-    const below = node.row + 1 < rows ? nodes[(node.row + 1) * cols + node.col] : undefined
-    for (const neighbour of [right, below]) {
-      if (!neighbour || neighbour.level < 0.14) continue
-      ctx.strokeStyle = `rgba(51, 153, 255, ${0.22 * Math.min(node.level, neighbour.level)})`
-      ctx.beginPath()
-      ctx.moveTo(node.sx, node.sy)
-      ctx.lineTo(neighbour.sx, neighbour.sy)
-      ctx.stroke()
-    }
-  }
-
-  for (const node of nodes) {
-    const level = node.level
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.18)'
-    ctx.beginPath()
-    ctx.arc(node.sx, node.sy, 1.35, 0, Math.PI * 2)
-    ctx.fill()
-
-    if (level > 0.03) {
-      const blue = level > 0.6 ? '56, 189, 248' : '51, 153, 255'
-      ctx.fillStyle = `rgba(${blue}, ${Math.min(0.95, level * 1.2)})`
-      ctx.beginPath()
-      ctx.arc(node.sx, node.sy, 1.35 + 2.4 * level, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-
-  frame = requestAnimationFrame(draw)
-}
-
-function onPointerMove(event: PointerEvent): void {
-  const stage = stageRef.value
-  if (!stage) return
-  const rect = stage.getBoundingClientRect()
-  pointer.x = event.clientX - rect.left
-  pointer.y = event.clientY - rect.top
-  pointer.active = true
-}
-
-function onPointerLeave(): void {
-  pointer.active = false
-}
-
-onMounted(() => {
-  const canvas = canvasRef.value
-  const stage = stageRef.value
-  if (!canvas || !stage) return
-
-  ctx = canvas.getContext('2d')
-  if (!ctx) return
-
-  measure()
-  observer = new ResizeObserver(() => measure())
-  observer.observe(stage)
-
-  stage.addEventListener('pointermove', onPointerMove)
-  stage.addEventListener('pointerleave', onPointerLeave)
-
-  if (!reducedMotion) frame = requestAnimationFrame(draw)
-})
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(frame)
-  frame = 0
-  const stage = stageRef.value
-  if (stage) {
-    stage.removeEventListener('pointermove', onPointerMove)
-    stage.removeEventListener('pointerleave', onPointerLeave)
-  }
-  observer?.disconnect()
-  observer = null
-  ctx = null
-  nodes = []
-})
 </script>
 
 <template>
   <main class="login">
+    <!-- Galaxy: interactive starfield behind both panes -->
+    <div class="login__bg" aria-hidden="true">
+      <Galaxy
+        :density="1"
+        :glow-intensity="0.3"
+        :flare-intensity="1"
+        :star-speed="0.5"
+        :mouse-repulsion="true"
+        :click-warp="true"
+      />
+    </div>
+
     <!-- Left: focused sign-in -->
     <section class="login__form-panel" aria-label="Sign in to AdNexus">
       <div class="login__form">
@@ -319,24 +150,8 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- Right: matrix showcase -->
-    <section ref="stageRef" class="login__showcase" aria-hidden="true">
-      <!-- interactive ShapeGrid behind the floating cards -->
-      <div class="login__grid-wrap">
-        <ShapeGrid
-          shape="square"
-          direction="diagonal"
-          :line-color="'#2a2734'"
-          :hover-color="'#ffffff'"
-          :hover-fill-color="'#ffffff'"
-          :fill-opacity="0.15"
-          :cell-size="40"
-          :speed="0.5"
-          :tilt-x="0"
-          :tilt-y="0"
-          :rainbow="false"
-        />
-      </div>
+    <!-- Right: showcase -->
+    <section class="login__showcase" aria-hidden="true">
 
       <div class="showcase__grid">
         <article class="showcase__card showcase__card--chart">
@@ -419,18 +234,30 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .login {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(400px, 46%) minmax(0, 1fr);
-  background: var(--al-page);
+  background: var(--al-canvas-deep);
+}
+
+.login__bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 /* ------------------------------------------------------------------ form */
 .login__form-panel {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   padding: 40px 32px;
-  background: var(--al-page);
+  background: linear-gradient(180deg, rgba(8, 11, 16, 0.82) 0%, rgba(8, 11, 16, 0.66) 100%);
 }
 
 .login__form {
@@ -505,6 +332,7 @@ onBeforeUnmount(() => {
 .login__role {
   position: relative;
   overflow: hidden;
+  min-height: 32px;
   padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -551,18 +379,20 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-.login__role .heat-control {
+.login__role :deep(.heat-surface) {
   position: absolute;
   inset: 0;
 }
 
-.login__role .heat-control__label {
+.login__role :deep(.heat-surface__label) {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   color: inherit;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .login__fields {
@@ -614,17 +444,21 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 22px rgba(51, 153, 255, 0.3);
 }
 
-.login__submit .heat-control {
+.login__submit :deep(.heat-surface) {
   position: absolute;
   inset: 0;
+  width: 100%;
 }
 
-.login__submit .heat-control__label {
+.login__submit :deep(.heat-surface__label) {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .login__meta {
@@ -637,15 +471,10 @@ onBeforeUnmount(() => {
 /* --------------------------------------------------------------- showcase */
 .login__showcase {
   position: relative;
+  z-index: 1;
   overflow: hidden;
-  background: var(--al-canvas-deep);
-  border-left: 1px solid var(--al-border-solid);
-}
-
-.login__grid-wrap {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  background: transparent;
+  border-left: 1px solid rgba(194, 224, 255, 0.08);
 }
 
 .login__showcase::before {
@@ -656,12 +485,6 @@ onBeforeUnmount(() => {
     radial-gradient(680px 460px at 22% 18%, rgba(51, 153, 255, 0.13), transparent 62%),
     radial-gradient(620px 420px at 82% 84%, rgba(52, 211, 153, 0.07), transparent 64%);
   pointer-events: none;
-}
-
-.login__canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
 }
 
 .showcase__grid {

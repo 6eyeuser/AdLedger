@@ -17,7 +17,7 @@ import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
 import HeatSurface from './HeatSurface.vue'
-import ShapeGrid from './ShapeGrid.vue'
+import Galaxy from './Galaxy.vue'
 
 type Role = AppUser['role']
 type NavItem = { to: string; label: string; icon: unknown; roles: Role[] }
@@ -103,20 +103,15 @@ async function signOut(): Promise<void> {
   <div class="shell">
     <a class="al-skip-link" href="#main-content">Skip to content</a>
 
-    <!-- ShapeGrid background behind the authenticated app -->
+    <!-- Galaxy background behind the authenticated app -->
     <div class="shell__bg" aria-hidden="true">
-      <ShapeGrid
-        shape="square"
-        direction="diagonal"
-        :line-color="'#2a2734'"
-        :hover-color="'#ffffff'"
-        :hover-fill-color="'#ffffff'"
-        :fill-opacity="0.15"
-        :cell-size="40"
-        :speed="0.5"
-        :tilt-x="0"
-        :tilt-y="0"
-        :rainbow="false"
+      <Galaxy
+        :density="1"
+        :glow-intensity="0.3"
+        :flare-intensity="1"
+        :star-speed="0.5"
+        :mouse-repulsion="true"
+        :click-warp="true"
       />
     </div>
 
@@ -231,7 +226,7 @@ async function signOut(): Promise<void> {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--al-sidebar-width);
-  background: rgba(11, 15, 22, 0.86);
+  background: rgba(11, 15, 22, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-right: 1px solid rgba(194, 224, 255, 0.08);
@@ -409,7 +404,7 @@ async function signOut(): Promise<void> {
   border-radius: inherit;
 }
 
-.sidebar__link .heat-surface__label {
+.sidebar__link :deep(.heat-surface__label) {
   position: absolute;
   left: 38px;
   top: 50%;
@@ -429,10 +424,6 @@ async function signOut(): Promise<void> {
   font-size: 11px;
   color: var(--al-muted-dim);
   overflow: hidden;
-}
-
-.sidebar__footer .heat-control {
-  display: none;
 }
 
 .sidebar__status {

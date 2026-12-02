@@ -247,8 +247,8 @@ const rows = computed(() =>
 .model-layout {
   display: grid;
   grid-template-columns: 274px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
+  gap: 12px;
+  align-items: stretch;
 }
 
 .models {

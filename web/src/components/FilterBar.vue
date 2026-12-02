@@ -89,6 +89,11 @@ function onPublisher(value: string): void {
   flex-wrap: wrap;
 }
 
+.filter-bar__heat {
+  position: relative;
+  border-radius: var(--al-radius-control);
+}
+
 .filter-bar__range :deep(.el-radio-button__inner) {
   padding: 5px 13px;
   font-size: 12px;
