@@ -16,6 +16,7 @@ import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
+import HeatSurface from './HeatSurface.vue'
 
 type Role = AppUser['role']
 type NavItem = { to: string; label: string; icon: unknown; roles: Role[] }
@@ -43,7 +44,7 @@ const groups: Array<{ label: string; items: NavItem[] }> = [
     ],
   },
   {
-    label: 'Admin',
+    label: 'Administration',
     items: [
       { to: '/sources', label: 'Data sources', icon: Coin, roles: ['Admin'] },
       { to: '/settings', label: 'Settings', icon: Setting, roles: ['Admin'] },
@@ -62,7 +63,7 @@ const visibleGroups = computed(() =>
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'AdNexus')
 const simulated = import.meta.env.VITE_USE_MOCKS === 'true'
-const tenant = computed(() => auth.tenantName || 'Workspace')
+const tenant = computed(() => auth.tenantName || 'Northwind Media')
 const initial = computed(() => (auth.user?.email ?? '?').charAt(0).toUpperCase())
 
 onMounted(() => {
@@ -101,6 +102,23 @@ async function signOut(): Promise<void> {
   <div class="shell">
     <a class="al-skip-link" href="#main-content">Skip to content</a>
 
+    <!-- ShapeGrid background behind the authenticated app -->
+    <div class="shell__bg" aria-hidden="true">
+      <ShapeGrid
+        shape="square"
+        direction="diagonal"
+        :line-color="'#2a2734'"
+        :hover-color="'#ffffff'"
+        :hover-fill-color="'#ffffff'"
+        :fill-opacity="0.15"
+        :cell-size="40"
+        :speed="0.5"
+        :tilt-x="0"
+        :tilt-y="0"
+        :rainbow="false"
+      />
+    </div>
+
     <aside class="sidebar" :class="{ 'sidebar--open': drawerOpen }" aria-label="Main navigation">
       <div class="sidebar__brand">
         <span class="brand__mark" aria-hidden="true">
@@ -126,23 +144,33 @@ async function signOut(): Promise<void> {
       </div>
 
       <nav class="sidebar__nav">
-        <div v-for="group in visibleGroups" :key="group.label" class="nav-group">
-          <p class="nav-group__label">{{ group.label }}</p>
-          <RouterLink
-            v-for="item in group.items"
-            :key="item.to"
-            :to="item.to"
-            class="sidebar__link"
-            :class="{ 'sidebar__link--active': isActive(item.to) }"
-            :aria-current="isActive(item.to) ? 'page' : undefined"
-          >
-            <el-icon :size="15"><component :is="item.icon" /></el-icon>
-            <span>{{ item.label }}</span>
-          </RouterLink>
+        <div v-for="(group, gi) in visibleGroups" :key="group.label" class="nav-group">
+          <!-- section header -->
+          <div class="nav-group__header">
+            <p class="nav-group__label">{{ group.label }}</p>
+            <div v-if="gi > 0" class="nav-group__divider" aria-hidden="true" />
+          </div>
+
+          <div class="nav-group__items">
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              class="sidebar__link glass-card"
+              :class="{ 'sidebar__link--active': isActive(item.to) }"
+              :aria-current="isActive(item.to) ? 'page' : undefined"
+            >
+              <!-- Bencho thermal heat-map cursor effect on sidebar options -->
+              <HeatSurface :label="item.label" colors="Neon" shape="Asterisk" />
+              <span class="sidebar__link-icon" aria-hidden="true">
+                <el-icon :size="15"><component :is="item.icon" /></el-icon>
+              </span>
+            </RouterLink>
+          </div>
         </div>
       </nav>
 
-      <div class="sidebar__footer">
+      <div class="sidebar__footer glass-card">
         <span class="sidebar__status" aria-hidden="true" />
         <span>SQL · RLS Active</span>
       </div>
@@ -151,7 +179,7 @@ async function signOut(): Promise<void> {
     <div v-if="drawerOpen" class="backdrop" @click="drawerOpen = false" />
 
     <div class="main">
-      <header class="topbar">
+      <header class="topbar glass-card">
         <div class="topbar__left">
           <el-button class="topbar__menu" text aria-label="Open navigation" @click="drawerOpen = true">
             <el-icon :size="18"><Menu /></el-icon>
@@ -175,7 +203,7 @@ async function signOut(): Promise<void> {
         </div>
       </header>
 
-      <main id="main-content" class="content">
+      <main id="main-content" class="content" v-specular>
         <slot />
       </main>
     </div>
@@ -186,6 +214,15 @@ async function signOut(): Promise<void> {
 .shell {
   min-height: 100vh;
   background: var(--al-page);
+  position: relative;
+}
+
+.shell__bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 /* ------------------------------------------------------------------ sidebar */
@@ -193,8 +230,10 @@ async function signOut(): Promise<void> {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--al-sidebar-width);
-  background: var(--al-sidebar);
-  border-right: 1px solid var(--al-border-solid);
+  background: rgba(11, 15, 22, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(194, 224, 255, 0.08);
   display: flex;
   flex-direction: column;
   padding: 14px 12px 12px;
@@ -205,8 +244,8 @@ async function signOut(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 6px 16px;
-  border-bottom: 1px solid var(--al-border-solid);
+  padding: 2px 6px 14px;
+  border-bottom: 1px solid rgba(194, 224, 255, 0.08);
 }
 
 .brand__mark {
@@ -260,62 +299,123 @@ async function signOut(): Promise<void> {
 .sidebar__nav {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-top: 16px;
+  gap: 16px;
+  padding-top: 14px;
   overflow-y: auto;
+  flex: 1;
 }
 
 .nav-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+}
+
+.nav-group__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
 }
 
 .nav-group__label {
-  padding: 0 10px 6px;
   font-size: 10px;
   line-height: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #55606e;
+  padding: 0;
+}
+
+.nav-group__divider {
+  flex: 1;
+  height: 1px;
+  background: rgba(194, 224, 255, 0.07);
+}
+
+.nav-group__items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(194, 224, 255, 0.08);
 }
 
 .sidebar__link {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 12px;
+  padding: 9px 12px;
   border-radius: 8px;
   color: var(--al-muted);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--al-motion), color var(--al-motion);
+  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+  isolation: isolate;
 }
 
 .sidebar__link:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--al-text);
+  border-color: rgba(51, 153, 255, 0.38);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .sidebar__link--active {
-  background: var(--al-accent-soft);
+  background: rgba(51, 153, 255, 0.14);
   color: var(--al-accent);
   font-weight: 600;
+  border-color: rgba(51, 153, 255, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 0 0 1px rgba(51, 153, 255, 0.4),
+    0 0 22px rgba(51, 153, 255, 0.16);
 }
 
 .sidebar__link--active::before {
   content: '';
   position: absolute;
   left: -12px;
-  top: 8px;
-  bottom: 8px;
+  top: 9px;
+  bottom: 9px;
   width: 2px;
   border-radius: 2px;
   background: var(--al-accent);
   box-shadow: 0 0 10px rgba(51, 153, 255, 0.6);
+}
+
+.sidebar__link-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--al-muted-dim);
+  transition: color var(--al-motion);
+}
+
+.sidebar__link--active .sidebar__link-icon {
+  color: #66b2ff;
+}
+
+.sidebar__link .heat-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.sidebar__link .heat-surface__label {
+  position: absolute;
+  left: 38px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .sidebar__footer {
@@ -323,10 +423,15 @@ async function signOut(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 12px 8px 2px;
-  border-top: 1px solid var(--al-border-solid);
+  padding: 11px 8px 2px;
+  border-top: 1px solid rgba(194, 224, 255, 0.08);
   font-size: 11px;
   color: var(--al-muted-dim);
+  overflow: hidden;
+}
+
+.sidebar__footer .heat-control {
+  display: none;
 }
 
 .sidebar__status {
@@ -335,6 +440,7 @@ async function signOut(): Promise<void> {
   border-radius: 50%;
   background: var(--al-success);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+  flex: 0 0 auto;
 }
 
 /* ------------------------------------------------------------------- topbar */
@@ -343,6 +449,8 @@ async function signOut(): Promise<void> {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
 }
 
 .topbar {
@@ -355,9 +463,10 @@ async function signOut(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: color-mix(in srgb, var(--al-topbar) 92%, transparent);
-  border-bottom: 1px solid var(--al-border-solid);
-  backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(194, 224, 255, 0.08);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  background: rgba(13, 17, 23, 0.78);
 }
 
 .topbar__left,
@@ -370,6 +479,7 @@ async function signOut(): Promise<void> {
 
 .topbar__menu {
   display: none;
+  border-radius: 8px;
 }
 
 .crumbs {
@@ -378,6 +488,10 @@ async function signOut(): Promise<void> {
   gap: 7px;
   font-size: 13px;
   min-width: 0;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(194, 224, 255, 0.06);
 }
 
 .crumbs__root {
@@ -408,6 +522,9 @@ async function signOut(): Promise<void> {
   color: var(--al-muted);
   background: var(--al-surface-raised);
   white-space: nowrap;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .pill--role {
@@ -427,6 +544,7 @@ async function signOut(): Promise<void> {
   font-size: 12px;
   color: var(--al-muted);
   min-width: 0;
+  height: 26px;
 }
 
 .user-chip__avatar {
@@ -452,12 +570,18 @@ async function signOut(): Promise<void> {
   background: transparent;
   border-color: var(--al-border-solid);
   color: var(--al-muted);
+  height: 26px;
+  padding: 0 10px;
 }
 
 .topbar__logout:hover {
   color: var(--al-text);
   border-color: var(--al-border-strong);
   background: var(--al-surface-hover);
+}
+
+.topbar .glass-card::before {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ content */
