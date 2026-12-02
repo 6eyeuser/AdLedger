@@ -105,10 +105,10 @@ async function signOut(): Promise<void> {
     <!-- Galaxy background behind the authenticated app -->
     <div class="shell__bg" aria-hidden="true">
       <Galaxy
-        :density="1"
+        :density="0.25"
         :glow-intensity="0.3"
         :flare-intensity="1"
-        :star-speed="0.5"
+        :star-speed="0.25"
         :mouse-repulsion="true"
         :click-warp="true"
       />

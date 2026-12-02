@@ -10,7 +10,6 @@ import BaseChart from '../components/BaseChart.vue'
 import ArcGauge from '../components/ArcGauge.vue'
 import DataTable, { type Column } from '../components/DataTable.vue'
 import StateBlock from '../components/StateBlock.vue'
-import StatusTag from '../components/StatusTag.vue'
 import { useDashboardStore } from '../stores/dashboard'
 import { useCampaignsStore } from '../stores/campaigns'
 import { useLiveStore } from '../stores/live'
@@ -22,7 +21,6 @@ import {
   formatCurrency,
   formatDate,
   formatDateShort,
-  formatDateTime,
   formatNumber,
   formatPercent,
   formatRatio,
@@ -173,8 +171,6 @@ const campaignColumns: Column[] = [
 function openCampaign(key: string): void {
   void router.push(`/campaigns/${key}`)
 }
-
-const anomalyCount = computed(() => summary.value?.anomalyCount ?? 0)
 
 // ── Publisher performance radar (client-side normalized metrics) ──────────
 // Compare each publisher across 6 normalized dimensions computed purely
@@ -373,28 +369,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
           Each publisher is scored 0–100 against the strongest publisher in this range across spend, revenue, clicks and conversions.
         </p>
       </ChartCard>
-      <div class="al-card panel panel--meta">
-        <h2 class="panel__title">Freshness</h2>
-        <ul class="freshness">
-          <li v-for="item in summary?.freshness ?? []" :key="item.publisher" class="freshness__item">
-            <div class="freshness__row">
-              <span class="freshness__name">{{ titleCase(item.publisher) }}</span>
-              <StatusTag :status="item.status" />
-            </div>
-            <p class="freshness__time">Last sync {{ formatDateTime(item.lastSyncAt) }}</p>
-          </li>
-          <li v-if="(summary?.freshness ?? []).length === 0" class="freshness__time">No sources connected</li>
-        </ul>
-
-        <div class="anomaly-box">
-          <p class="anomaly-box__label">Anomalies</p>
-          <p class="anomaly-box__value">
-            {{ anomalyCount }}
-            <span>flagged campaign-days</span>
-          </p>
-          <RouterLink to="/anomalies" class="anomaly-box__link">Review anomalies →</RouterLink>
-        </div>
-      </div>
     </section>
 
     <section class="al-card panel">
@@ -521,7 +495,7 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
 
 .secondary-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.95fr);
   gap: 12px;
   align-items: stretch;
 }
@@ -550,10 +524,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
   margin-top: 4px;
 }
 
-.panel--meta {
-  gap: 14px;
-}
-
 .panel__header {
   display: flex;
   align-items: center;
@@ -572,72 +542,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
 .panel__link {
   font-size: 11.5px;
   color: var(--al-accent);
-}
-
-.freshness {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.freshness__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.freshness__name {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--al-text);
-}
-
-.freshness__time {
-  font-size: 10.5px;
-  color: var(--al-muted-dim);
-}
-
-.anomaly-box {
-  margin-top: auto;
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(248, 113, 113, 0.22);
-  background: var(--al-danger-soft);
-}
-
-.anomaly-box__label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--al-danger);
-}
-
-.anomaly-box__value {
-  margin-top: 2px;
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--al-text);
-}
-
-.anomaly-box__value span {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--al-muted-dim);
-  letter-spacing: 0;
-}
-
-.anomaly-box__link {
-  display: inline-block;
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--al-danger);
 }
 
 .publisher-chip {
@@ -673,10 +577,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
   .secondary-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-
-  .panel--meta {
-    grid-column: span 2;
-  }
 }
 
 @media (max-width: 1023px) {
@@ -698,10 +598,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
   .secondary-grid,
   .hero-rail {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .panel--meta {
-    grid-column: auto;
   }
 }
 </style>

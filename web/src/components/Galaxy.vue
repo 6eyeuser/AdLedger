@@ -17,10 +17,10 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  density: 1,
+  density: 0.25,
   glowIntensity: 0.3,
   flareIntensity: 1,
-  starSpeed: 0.5,
+  starSpeed: 0.25,
   mouseRepulsion: true,
   clickWarp: true,
 })
@@ -68,9 +68,10 @@ let stars: Star[] = []
 let spin = 0
 let previousTime = 0
 let observer: ResizeObserver | null = null
+let glowLayer: HTMLCanvasElement | null = null
 const ripples: Ripple[] = []
 
-const pointer = { x: -9999, y: -9999, active: false }
+const pointer = { x: -9999, y: -9999, active: false, stamp: 0 }
 const reducedMotion =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -79,7 +80,7 @@ function gaussian(): number {
 }
 
 function buildStars(): void {
-  const count = Math.max(140, Math.floor(800 * props.density))
+  const count = Math.max(90, Math.floor(800 * props.density))
   const maxRadius = Math.max(120, Math.min(width, height) * 0.52)
   stars = []
 
@@ -134,7 +135,9 @@ function resize(): void {
   const rect = canvas.getBoundingClientRect()
   width = Math.max(1, Math.round(rect.width || window.innerWidth))
   height = Math.max(1, Math.round(rect.height || window.innerHeight))
-  dpr = Math.min(2, window.devicePixelRatio || 1)
+  // Cap the backing store: uncapped 3x/4x DPR canvases redraw millions of
+  // pixels every frame for detail the eye cannot resolve on a starfield.
+  dpr = Math.min(window.devicePixelRatio || 1, 1.25)
 
   canvas.width = Math.round(width * dpr)
   canvas.height = Math.round(height * dpr)
@@ -143,27 +146,48 @@ function resize(): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
   buildStars()
+  buildGlowLayer()
   if (reducedMotion) drawScene(0)
 }
 
-function drawGlow(cx: number, cy: number, radius: number): void {
-  if (!ctx) return
+/**
+ * The nebular dust only changes when the canvas is resized, so it is painted
+ * once into an offscreen layer and blitted with a single drawImage per frame
+ * instead of re-filling the whole canvas with two radial gradients 60x/s.
+ */
+function buildGlowLayer(): void {
+  glowLayer = null
+  if (typeof document === 'undefined') return
   const glow = Math.max(0, props.glowIntensity)
+  if (glow <= 0) return
 
-  const outer = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+  const cx = width / 2
+  const cy = height / 2
+  const radius = Math.max(120, Math.min(width, height) * 0.52)
+
+  const layer = document.createElement('canvas')
+  layer.width = Math.max(1, Math.round(width * dpr))
+  layer.height = Math.max(1, Math.round(height * dpr))
+  const g = layer.getContext('2d')
+  if (!g) return
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+  const outer = g.createRadialGradient(cx, cy, 0, cx, cy, radius)
   outer.addColorStop(0, `rgba(79, 70, 229, ${0.55 * glow})`)
   outer.addColorStop(0.32, `rgba(2, 132, 199, ${0.24 * glow})`)
   outer.addColorStop(0.66, `rgba(30, 27, 75, ${0.18 * glow})`)
   outer.addColorStop(1, 'rgba(8, 11, 17, 0)')
-  ctx.fillStyle = outer
-  ctx.fillRect(0, 0, width, height)
+  g.fillStyle = outer
+  g.fillRect(0, 0, width, height)
 
-  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(12, radius * 0.34))
+  const core = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(12, radius * 0.34))
   core.addColorStop(0, `rgba(226, 232, 240, ${0.16 * glow})`)
   core.addColorStop(0.4, `rgba(129, 140, 248, ${0.14 * glow})`)
   core.addColorStop(1, 'rgba(79, 70, 229, 0)')
-  ctx.fillStyle = core
-  ctx.fillRect(0, 0, width, height)
+  g.fillStyle = core
+  g.fillRect(0, 0, width, height)
+
+  glowLayer = layer
 }
 
 function drawFlare(x: number, y: number, len: number, alpha: number, color: string): void {
@@ -253,7 +277,7 @@ function drawScene(now: number): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.fillStyle = '#080b11'
   ctx.fillRect(0, 0, width, height)
-  drawGlow(cx, cy, maxRadius)
+  if (glowLayer) ctx.drawImage(glowLayer, 0, 0, width, height)
 
   for (const star of stars) {
     const rx = star.x * cosSpin - star.z * sinSpin
@@ -268,12 +292,15 @@ function drawScene(now: number): void {
     if (!reducedMotion && props.mouseRepulsion && pointer.active) {
       const dx = baseX - pointer.x
       const dy = baseY - pointer.y
-      const dist2 = dx * dx + dy * dy
-      if (dist2 > 0.01 && dist2 < REPULSION_RADIUS * REPULSION_RADIUS) {
-        const dist = Math.sqrt(dist2)
-        const force = 1 - dist / REPULSION_RADIUS
-        star.vx += (dx / dist) * force * 2.6
-        star.vy += (dy / dist) * force * 2.6
+      // Cheap box rejection in squared space before paying for the sqrt.
+      if (dx > -REPULSION_RADIUS && dx < REPULSION_RADIUS && dy > -REPULSION_RADIUS && dy < REPULSION_RADIUS) {
+        const dist2 = dx * dx + dy * dy
+        if (dist2 > 0.01 && dist2 < REPULSION_RADIUS * REPULSION_RADIUS) {
+          const dist = Math.sqrt(dist2)
+          const force = 1 - dist / REPULSION_RADIUS
+          star.vx += (dx / dist) * force * 2.6
+          star.vy += (dy / dist) * force * 2.6
+        }
       }
     }
 
@@ -290,6 +317,8 @@ function drawScene(now: number): void {
     for (const ripple of ripples) {
       const dx = sx - ripple.x
       const dy = sy - ripple.y
+      const reach = ripple.radius + RIPPLE_BAND
+      if (dx < -reach || dx > reach || dy < -reach || dy > reach) continue
       const dist = Math.sqrt(dx * dx + dy * dy) || 1
       const gap = Math.abs(dist - ripple.radius)
       if (gap < RIPPLE_BAND) {
@@ -312,12 +341,12 @@ function drawScene(now: number): void {
     const size = Math.max(0.35, star.size * persp) * (1 + star.bloom * 0.9)
 
     if (star.bloom > 0.02) {
-      const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, size * 6)
-      halo.addColorStop(0, `rgba(186, 230, 253, ${0.34 * star.bloom})`)
-      halo.addColorStop(1, 'rgba(56, 189, 248, 0)')
-      ctx.fillStyle = halo
+      // A flat low-alpha disc instead of a per-star radial gradient: visually
+      // equivalent at this size, and no gradient allocation inside the loop.
+      ctx.globalAlpha = Math.min(0.3, 0.32 * star.bloom)
+      ctx.fillStyle = '#7dd3fc'
       ctx.beginPath()
-      ctx.arc(sx, sy, size * 6, 0, TAU)
+      ctx.arc(sx, sy, size * 3, 0, TAU)
       ctx.fill()
     }
 
@@ -369,6 +398,11 @@ function stop(): void {
 function onPointerMove(event: PointerEvent): void {
   const canvas = canvasRef.value
   if (!canvas) return
+  // Repulsion only needs a fresh origin a few times per second; the browser
+  // fires pointermove far more often than the canvas can usefully consume it.
+  const now = performance.now()
+  if (now - pointer.stamp < 50) return
+  pointer.stamp = now
   const rect = canvas.getBoundingClientRect()
   pointer.x = event.clientX - rect.left
   pointer.y = event.clientY - rect.top
@@ -435,6 +469,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibility)
   observer?.disconnect()
   observer = null
+  glowLayer = null
   ctx = null
   stars = []
   ripples.length = 0
