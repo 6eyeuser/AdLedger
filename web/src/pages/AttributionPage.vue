@@ -134,7 +134,6 @@ const rows = computed(() =>
         :aria-pressed="shop.model === option.value"
         @click="select(option.value)"
       >
-        <HeatSurface :label="option.label" :active="shop.model === option.value" colors="Neon" shape="Asterisk" />
         <span class="model-card__head">
           <span class="model-card__name">{{ option.label }}</span>
           <span class="model-card__arrow" aria-hidden="true">→</span>

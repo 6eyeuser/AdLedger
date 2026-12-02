@@ -25,7 +25,6 @@ defineProps<{ title: string; subtitle?: string }>()
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
   background: linear-gradient(155deg, rgba(22, 29, 41, 0.72) 0%, rgba(13, 17, 24, 0.64) 100%);
   -webkit-backdrop-filter: blur(10px) saturate(135%);
   backdrop-filter: blur(10px) saturate(135%);
@@ -34,7 +33,7 @@ defineProps<{ title: string; subtitle?: string }>()
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 8px 24px rgba(0, 0, 0, 0.35);
   border-radius: var(--al-radius-card);
-  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+  transition: border-color var(--al-motion), box-shadow var(--al-motion);
 }
 
 .chart-card::before {
@@ -59,7 +58,6 @@ defineProps<{ title: string; subtitle?: string }>()
 
 .chart-card:hover {
   border-color: rgba(51, 153, 255, 0.38);
-  transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.10),
     0 12px 32px rgba(0, 0, 0, 0.4);

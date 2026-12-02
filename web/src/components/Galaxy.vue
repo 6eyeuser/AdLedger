@@ -12,7 +12,7 @@ interface Props {
   starSpeed?: number
   /** Deflect stars away from the cursor. */
   mouseRepulsion?: boolean
-  /** Hyperdrive streak burst on pointerdown. */
+  /** Cosmic ripple bloom on pointerdown. */
   clickWarp?: boolean
 }
 
@@ -36,6 +36,17 @@ interface Star {
   phase: number
   vx: number
   vy: number
+  ox: number
+  oy: number
+  bloom: number
+}
+
+interface Ripple {
+  x: number
+  y: number
+  radius: number
+  maxRadius: number
+  alpha: number
 }
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -43,6 +54,9 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const TAU = Math.PI * 2
 const TILT = 0.62
 const REPULSION_RADIUS = 140
+const RIPPLE_MAX_RADIUS = 260
+const RIPPLE_BAND = 28
+const RIPPLE_LIMIT = 5
 const STAR_COLORS = ['#ffffff', '#dbeafe', '#bfdbfe', '#a5b4fc', '#7dd3fc', '#e0e7ff', '#fde68a']
 
 let ctx: CanvasRenderingContext2D | null = null
@@ -52,9 +66,9 @@ let height = 0
 let dpr = 1
 let stars: Star[] = []
 let spin = 0
-let velocity = props.starSpeed
 let previousTime = 0
 let observer: ResizeObserver | null = null
+const ripples: Ripple[] = []
 
 const pointer = { x: -9999, y: -9999, active: false }
 const reducedMotion =
@@ -106,6 +120,9 @@ function buildStars(): void {
       phase: Math.random() * TAU,
       vx: 0,
       vy: 0,
+      ox: 0,
+      oy: 0,
+      bloom: 0,
     })
   }
 }
@@ -162,6 +179,49 @@ function drawFlare(x: number, y: number, len: number, alpha: number, color: stri
   ctx.stroke()
 }
 
+/**
+ * Concentric glass energy ring plus a soft inner bloom. Two strokes on the
+ * same path: a fine edge with a radial cyan-to-blue gradient, then a wider,
+ * fainter halo so the wavefront reads as glass instead of a hard outline.
+ */
+function drawRipple(ripple: Ripple): void {
+  if (!ctx) return
+  const alpha = Math.max(0, Math.min(1, ripple.alpha))
+  if (alpha < 0.01) return
+
+  const radius = Math.max(0.5, ripple.radius)
+  const edge = ctx.createRadialGradient(
+    ripple.x,
+    ripple.y,
+    Math.max(0, radius - 8),
+    ripple.x,
+    ripple.y,
+    radius + 8,
+  )
+  edge.addColorStop(0, 'rgba(56, 189, 248, 0)')
+  edge.addColorStop(0.8, `rgba(56, 189, 248, ${alpha})`)
+  edge.addColorStop(1, `rgba(51, 153, 255, ${alpha * 0.85})`)
+
+  ctx.beginPath()
+  ctx.arc(ripple.x, ripple.y, radius, 0, TAU)
+
+  ctx.strokeStyle = `rgba(51, 153, 255, ${alpha * 0.22})`
+  ctx.lineWidth = 5
+  ctx.stroke()
+
+  ctx.strokeStyle = edge
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  const inner = ctx.createRadialGradient(ripple.x, ripple.y, 0, ripple.x, ripple.y, radius)
+  inner.addColorStop(0, 'rgba(56, 189, 248, 0)')
+  inner.addColorStop(0.72, 'rgba(56, 189, 248, 0)')
+  inner.addColorStop(0.92, `rgba(51, 153, 255, ${alpha * 0.1})`)
+  inner.addColorStop(1, `rgba(51, 153, 255, ${alpha * 0.16})`)
+  ctx.fillStyle = inner
+  ctx.fill()
+}
+
 function drawScene(now: number): void {
   if (!ctx) return
 
@@ -170,15 +230,20 @@ function drawScene(now: number): void {
 
   const baseSpeed = Math.max(0.05, props.starSpeed)
   if (!reducedMotion) {
-    velocity += (baseSpeed - velocity) * 0.05
-    spin += delta * 0.00048 * velocity
+    spin += delta * 0.00048 * baseSpeed
+
+    for (let i = ripples.length - 1; i >= 0; i -= 1) {
+      const ripple = ripples[i]
+      ripple.radius += (ripple.maxRadius - ripple.radius) * 0.08 + 2.5
+      ripple.alpha *= 0.94
+      if (ripple.alpha < 0.01 || ripple.radius > ripple.maxRadius * 1.1) ripples.splice(i, 1)
+    }
   }
 
   const cx = width / 2
   const cy = height / 2
   const maxRadius = Math.max(120, Math.min(width, height) * 0.52)
   const focal = Math.max(600, maxRadius * 1.9)
-  const warpFactor = Math.min(1, Math.max(0, (velocity - baseSpeed) / (baseSpeed * 5)))
   const cosSpin = Math.cos(spin)
   const sinSpin = Math.sin(spin)
   const cosTilt = Math.cos(TILT)
@@ -197,12 +262,12 @@ function drawScene(now: number): void {
     const tz = star.y * sinTilt + rz * cosTilt
     const persp = focal / Math.max(focal * 0.45, focal + tz)
 
-    let sx = cx + rx * persp
-    let sy = cy + ty * persp
+    const baseX = cx + rx * persp
+    const baseY = cy + ty * persp
 
     if (!reducedMotion && props.mouseRepulsion && pointer.active) {
-      const dx = sx - pointer.x
-      const dy = sy - pointer.y
+      const dx = baseX - pointer.x
+      const dy = baseY - pointer.y
       const dist2 = dx * dx + dy * dy
       if (dist2 > 0.01 && dist2 < REPULSION_RADIUS * REPULSION_RADIUS) {
         const dist = Math.sqrt(dist2)
@@ -215,24 +280,45 @@ function drawScene(now: number): void {
     if (!reducedMotion) {
       star.vx *= 0.9
       star.vy *= 0.9
-      sx += star.vx
-      sy += star.vy
     }
 
-    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue
+    const sx = baseX + star.vx + star.ox
+    const sy = baseY + star.vy + star.oy
+
+    // Stars sitting on a ripple wavefront are nudged outward and glimmer
+    // briefly, then glide back as the offset decays.
+    for (const ripple of ripples) {
+      const dx = sx - ripple.x
+      const dy = sy - ripple.y
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1
+      const gap = Math.abs(dist - ripple.radius)
+      if (gap < RIPPLE_BAND) {
+        const push = (1 - gap / RIPPLE_BAND) * ripple.alpha
+        star.ox += (dx / dist) * push * 1.4
+        star.oy += (dy / dist) * push * 1.4
+        star.bloom = Math.max(star.bloom, Math.min(1, push * 1.9))
+      }
+    }
+
+    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) {
+      star.ox *= 0.9
+      star.oy *= 0.9
+      star.bloom *= 0.92
+      continue
+    }
 
     const twinkle = 0.72 + 0.28 * Math.sin(time * star.twinkle + star.phase)
-    const alpha = Math.min(1, star.alpha * twinkle * persp)
-    const size = Math.max(0.35, star.size * persp)
+    const alpha = Math.min(1, star.alpha * twinkle * persp + star.bloom * 0.5)
+    const size = Math.max(0.35, star.size * persp) * (1 + star.bloom * 0.9)
 
-    if (warpFactor > 0.02) {
-      ctx.globalAlpha = Math.min(0.8, warpFactor * 0.8) * alpha
-      ctx.strokeStyle = star.color
-      ctx.lineWidth = Math.max(0.5, size * 0.8)
+    if (star.bloom > 0.02) {
+      const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, size * 6)
+      halo.addColorStop(0, `rgba(186, 230, 253, ${0.34 * star.bloom})`)
+      halo.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      ctx.fillStyle = halo
       ctx.beginPath()
-      ctx.moveTo(cx + (sx - cx) * (1 - 0.16 * warpFactor), cy + (sy - cy) * (1 - 0.16 * warpFactor))
-      ctx.lineTo(sx, sy)
-      ctx.stroke()
+      ctx.arc(sx, sy, size * 6, 0, TAU)
+      ctx.fill()
     }
 
     if (star.size > 1.7 && props.flareIntensity > 0) {
@@ -250,9 +336,14 @@ function drawScene(now: number): void {
     ctx.beginPath()
     ctx.arc(sx, sy, size, 0, TAU)
     ctx.fill()
+
+    star.ox *= 0.9
+    star.oy *= 0.9
+    star.bloom *= 0.92
   }
 
   ctx.globalAlpha = 1
+  for (const ripple of ripples) drawRipple(ripple)
 }
 
 function loop(now: number): void {
@@ -290,9 +381,20 @@ function onPointerLeave(): void {
   pointer.y = -9999
 }
 
-function onPointerDown(): void {
+function onPointerDown(event: PointerEvent): void {
   if (!props.clickWarp) return
-  velocity = 7 * Math.max(0.05, props.starSpeed)
+  const canvas = canvasRef.value
+  if (!canvas) return
+
+  const rect = canvas.getBoundingClientRect()
+  const x = event.clientX - rect.left
+  const y = event.clientY - rect.top
+  if (x < 0 || y < 0 || x > width || y > height) return
+
+  if (ripples.length >= RIPPLE_LIMIT) ripples.shift()
+  ripples.push({ x, y, radius: 0, maxRadius: RIPPLE_MAX_RADIUS, alpha: 0.55 })
+
+  if (reducedMotion) drawScene(performance.now())
 }
 
 function onVisibility(): void {
@@ -308,7 +410,6 @@ onMounted(() => {
   ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  velocity = props.starSpeed
   resize()
 
   // Paint one frame immediately: a tab that mounts while hidden otherwise
@@ -336,6 +437,7 @@ onBeforeUnmount(() => {
   observer = null
   ctx = null
   stars = []
+  ripples.length = 0
 })
 </script>
 
