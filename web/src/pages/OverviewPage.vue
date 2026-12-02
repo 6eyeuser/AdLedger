@@ -29,6 +29,7 @@ import {
   titleCase,
 } from '../lib/format'
 import { CHART_COLORS, barOptions, donutOptions, histogramOptions, lineOptions } from '../lib/chartOptions'
+import RadarChart from '../components/RadarChart.vue'
 import { asRows } from '../lib/rows'
 
 const dashboard = useDashboardStore()
@@ -174,6 +175,41 @@ function openCampaign(key: string): void {
 }
 
 const anomalyCount = computed(() => summary.value?.anomalyCount ?? 0)
+
+// ── Publisher performance radar (client-side normalized metrics) ──────────
+// Compare each publisher across 6 normalized dimensions computed purely
+// from the already-fetched byPublisher summary — no extra API call.
+const METRIC_KEYS = ['spend', 'revenue', 'clicks', 'conversions'] as const
+type MetricKey = (typeof METRIC_KEYS)[number]
+
+const maxOf = (key: MetricKey): number => {
+  const rows = publisherRows.value
+  if (rows.length === 0) return 1
+  return Math.max(1, ...rows.map((r) => r[key]))
+}
+
+const radarSeries = computed<Array<{ label: string; data: number[]; color?: string }>>(() => {
+  const rows = publisherRows.value
+  if (rows.length === 0) return []
+  const metrics: string[] = ['Spend', 'Revenue', 'Clicks', 'Conversions']
+  return rows.map((row, index) => ({
+    label: titleCase(row.publisher),
+    data: metrics.map((_, mi) => {
+      const key = METRIC_KEYS[mi] as MetricKey
+      const max = maxOf(key)
+      return max > 0 ? Math.round((row[key] / max) * 100) : 0
+    }),
+    color: CHART_COLORS[index % CHART_COLORS.length],
+  }))
+})
+
+const radarMetrics = computed<string[]>(() => {
+  if (publisherRows.value.length === 0) return ['Spend', 'Revenue', 'Clicks', 'Conversions']
+  return ['Spend', 'Revenue', 'Clicks', 'Conversions']
+})
+
+const radarMax = computed(() => 100)
+const radarEmpty = computed(() => publisherRows.value.length === 0)
 </script>
 
 <template>
@@ -325,6 +361,18 @@ const anomalyCount = computed(() => summary.value?.anomalyCount ?? 0)
           :empty="(dashboard.histogram?.sampleSize ?? 0) === 0"
         />
       </ChartCard>
+      <ChartCard title="Publisher scorecard" subtitle="Normalized performance across metrics" class="radar-card">
+        <RadarChart
+          v-if="!radarEmpty"
+          :height="260"
+          :series="radarSeries"
+          :radar="{ max: radarMax, metrics: radarMetrics }"
+        />
+        <StateBlock v-else variant="empty" message="No publisher data for this range." />
+        <p v-if="!radarEmpty" class="radar-summary">
+          Each publisher is scored 0–100 against the strongest publisher in this range across spend, revenue, clicks and conversions.
+        </p>
+      </ChartCard>
       <div class="al-card panel panel--meta">
         <h2 class="panel__title">Freshness</h2>
         <ul class="freshness">
@@ -464,8 +512,24 @@ const anomalyCount = computed(() => summary.value?.anomalyCount ?? 0)
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+      gap: 10px;
   min-width: 0;
+}
+
+.radar-card {
+  padding: 12px 14px 10px;
+}
+
+.radar-card .glass-card {
+  border-radius: var(--al-radius-card);
+}
+
+.radar-summary {
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--al-muted-dim);
+  padding: 0 2px;
+  margin-top: 4px;
 }
 
 .panel--meta {
