@@ -75,10 +75,10 @@ const aria = computed(() =>
 <style scoped>
 .kpi {
   position: relative;
-  padding: 14px 16px 12px;
+  padding: 13px 14px 11px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   overflow: hidden;
   background: linear-gradient(155deg, rgba(22, 29, 41, 0.72) 0%, rgba(13, 17, 24, 0.64) 100%);
   -webkit-backdrop-filter: blur(10px) saturate(135%);

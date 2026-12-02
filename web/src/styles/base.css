@@ -13,6 +13,13 @@ body,
   height: 100%;
 }
 
+/* Page wrappers stay transparent so canvas backgrounds paint through. */
+#app {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
 html {
   color-scheme: dark;
 }

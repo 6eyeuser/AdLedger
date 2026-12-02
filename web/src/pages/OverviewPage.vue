@@ -440,7 +440,6 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  background: linear-gradient(180deg, #131923 0%, #11161d 100%);
 }
 
 .kpi-grid {
@@ -453,12 +452,31 @@ const radarEmpty = computed(() => publisherRows.value.length === 0)
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
+}
+
+/* Both hero columns stretch to the same height; the charts absorb the
+   extra space instead of leaving empty space inside the cards. */
+.hero-grid__main > :deep(.base-chart),
+.hero-rail :deep(.base-chart) {
+  flex: 1;
+  min-height: 0;
+}
+
+.hero-grid__main > :deep(.base-chart__canvas),
+.hero-rail :deep(.base-chart__canvas) {
+  flex: 1;
+  min-height: 160px;
 }
 
 .hero-rail {
   display: grid;
+  grid-template-rows: 1fr 1fr;
   gap: 12px;
+}
+
+.hero-rail :deep(.chart-card) {
+  height: 100%;
 }
 
 .legend {

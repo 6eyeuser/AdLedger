@@ -32,7 +32,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 /* ── SHAPES ─────────────────────────────────────────────── */
 export type HeatShape = 'Dots' | 'Asterisk' | 'Word'
 
-export const SHAPES: HeatShape[] = ['Dots', 'Asterisk', 'Word']
+const SHAPES: HeatShape[] = ['Dots', 'Asterisk', 'Word']
 
 /* ── PALETTES ───────────────────────────────────────────── */
 export type HeatColors = 'Neon' | 'Fire' | 'Sea' | 'Pop'

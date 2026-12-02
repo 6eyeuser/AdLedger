@@ -1,27 +1,10 @@
-/* MIT License — bencho.dev/licence */
-
 <script setup lang="ts">
-
-/**
- * ══ Compact heat control ═══════════════════════════════════
- *   A small interactive label or button that stays crisp and
- *   readable at rest — neutral slate / white in dark mode — and
- *   melts into a Bencho thermal field around the pointer on hover,
- *   stopping the RAF immediately when the pointer is still so
- *   idle sidebar items and buttons consume 0% CPU.
+/* Thermal hover bloom — MIT-licensed palette idea from bencho.dev/licence.
  *
- *   This shares the same 256-entry LUT engine, FLOOR = 34,
- *   off-canvas shadowBlur field, multiply cooling + smoothstep
- *   soft-disc reveal, and self-stopping run loop (s.raf = still
- *   ? 0 : requestAnimationFrame(step)) as HeatMap.vue.
- *
- *   ── WHY A SEPARATE, LIGHTWEIGHT CONTROL ─────────────────
- *   Sidebar labels, login role pills and switching buttons are
- *   tiny targets. A full word-mode field would be heavy and
- *   would fight the text for readability. This control renders
- *   the thermal field on a sibling canvas sized exactly to the
- *   button/label, keeps the text on top in a crisp neutral tone,
- *   and lets the field reveal only in a band around the cursor.
+ * The cursor warms a lattice of dots/asterisks inside the control. The canvas
+ * is a transparent overlay (pointer-events: none), so the real HTML label on
+ * top stays perfectly crisp and the control's own styling is untouched.
+ * The RAF loop stops as soon as the bloom has fully cooled: idle CPU is 0%.
  */
 
 import { onBeforeUnmount, onMounted, ref } from 'vue'
@@ -70,178 +53,103 @@ const PALETTES: Record<HeatColors, [number, number, number][]> = {
   ],
 }
 
-/* ── FLOOR = 34 (same reasoning as HeatMap) ──────────────── */
-const FLOOR = 34
-const GREY: [number, number, number] = [150, 150, 154]
-const GREY_A: [number, number, number] = [110, 110, 114]
+const TAU = Math.PI * 2
 
-function table(colors: [number, number, number][]): [number, number, number][] {
+function table(stops: [number, number, number][]): [number, number, number][] {
   const lut: [number, number, number][] = new Array(256)
+  const segments = stops.length - 1
   for (let i = 0; i < 256; i += 1) {
-    const t = i / 255
-    const from = colors[0]
-    const to = colors[colors.length - 1]
+    const pos = (i / 255) * segments
+    const from = Math.min(segments, Math.floor(pos))
+    const to = Math.min(segments, from + 1)
+    const t = pos - from
+    const a = stops[from]
+    const b = stops[to]
     lut[i] = [
-      Math.round(from[0] + (to[0] - from[0]) * t),
-      Math.round(from[1] + (to[1] - from[1]) * t),
-      Math.round(from[2] + (to[2] - from[2]) * t),
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t),
     ]
   }
   return lut
 }
 
-function field(canvas: HTMLCanvasElement, shape: HeatSurfaceShape, size: number, _colors: [number, number, number][]): ImageData {
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('HeatSurface: no 2d context')
-  const w = canvas.width
-  const h = canvas.height
-  ctx.clearRect(0, 0, w, h)
-
-  /* off-canvas shadowBlur double-pass: draw the shape far off,
-     throw the blur back, so only the blurred shadow lands. */
-  ctx.save()
-  ctx.translate(-w, -h)
-  ctx.shadowColor = 'rgba(0,0,0,0)'
-  ctx.shadowBlur = size * 1.6
-  ctx.fillStyle = '#c7d2e0'
-  if (shape === 'Dots') {
-    const spacing = size * 1.8
-    for (let yy = spacing; yy < h + spacing; yy += spacing) {
-      for (let xx = spacing; xx < w + spacing; xx += spacing) {
-        ctx.beginPath()
-        ctx.arc(xx, yy, size * 0.32, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  } else {
-    const spacing = size * 1.8
-    const bars = 7
-    for (let yy = spacing; yy < h + spacing; yy += spacing) {
-      for (let xx = spacing; xx < w + spacing; xx += spacing) {
-        ctx.translate(xx, yy)
-        for (let i = 0; i < bars; i += 1) {
-          const angle = ((Math.PI * 2) / bars) * i
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(Math.cos(angle) * size * 0.9, Math.sin(angle) * size * 0.9)
-          ctx.lineWidth = size * 0.18
-          ctx.lineCap = 'round'
-          ctx.strokeStyle = '#c7d2e0'
-          ctx.stroke()
-        }
-        ctx.setTransform(1, 0, 0, 1, 0, 0)
-      }
-    }
-  }
-  ctx.restore()
-
-  ctx.save()
-  ctx.translate(-w, -h)
-  ctx.shadowColor = 'rgba(0,0,0,0)'
-  ctx.shadowBlur = size * 0.5
-  ctx.fillStyle = '#f3f6f9'
-  if (shape === 'Dots') {
-    const spacing = size * 1.8
-    for (let yy = spacing; yy < h + spacing; yy += spacing) {
-      for (let xx = spacing; xx < w + spacing; xx += spacing) {
-        ctx.beginPath()
-        ctx.arc(xx, yy, size * 0.18, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  } else {
-    const spacing = size * 1.8
-    const bars = 7
-    for (let yy = spacing; yy < h + spacing; yy += spacing) {
-      for (let xx = spacing; xx < w + spacing; xx += spacing) {
-        ctx.translate(xx, yy)
-        for (let i = 0; i < bars; i += 1) {
-          const angle = ((Math.PI * 2) / bars) * i
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(Math.cos(angle) * size * 0.9, Math.sin(angle) * size * 0.9)
-          ctx.lineWidth = size * 0.12
-          ctx.lineCap = 'round'
-          ctx.strokeStyle = '#f3f6f9'
-          ctx.stroke()
-        }
-        ctx.setTransform(1, 0, 0, 1, 0, 0)
-      }
-    }
-  }
-  ctx.restore()
-  return ctx.getImageData(0, 0, w, h)
-}
-
-function paint(
-  fieldData: Uint8ClampedArray,
-  lut: [number, number, number][],
-  cursor: { x: number; y: number },
+/** Soft lattice built once per resize at device resolution. */
+function buildField(
   w: number,
-  radius: number,
-): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(fieldData.length)
-  const len = fieldData.length
-  for (let i = 0; i < len; i += 4) {
-    const px = (i / 4) % w
-    const py = Math.floor((i / 4) / w)
-    const dx = px - cursor.x
-    const dy = py - cursor.y
-    const dist = Math.sqrt(dx * dx + dy * dy)
-    const r = fieldData[i]
-    const g = fieldData[i + 1]
-    const b = fieldData[i + 2]
-    const bright = Math.round(0.299 * r + 0.587 * g + 0.114 * b)
-    const t = Math.min(1, dist / radius)
-    const reveal = t * t * (3 - 2 * t)
-    const cool = 1 - 0.45 * Math.max(0, 1 - dist / (radius * 0.7))
-    const cooled = Math.round(bright * cool)
-    const mapped = Math.max(FLOOR, cooled)
-    const idx = Math.min(255, Math.max(0, Math.round((mapped / 255) * 255)))
-    const c = lut[idx]
-    const rest: [number, number, number] = bright < FLOOR ? GREY_A : GREY
-    out[i] = Math.round(rest[0] + (c[0] - rest[0]) * reveal)
-    out[i + 1] = Math.round(rest[1] + (c[1] - rest[1]) * reveal)
-    out[i + 2] = Math.round(rest[2] + (c[2] - rest[2]) * reveal)
-    out[i + 3] = 255
-  }
-  return out
-}
+  h: number,
+  shape: HeatSurfaceShape,
+  scale: number,
+): Float32Array | null {
+  const off = document.createElement('canvas')
+  off.width = w
+  off.height = h
+  const octx = off.getContext('2d')
+  if (!octx) return null
 
-/* ── self-stopping run loop — idle items consume 0% CPU ───── */
+  const step = Math.max(9, 11 * scale)
+  const arm = 3.4 * scale
+
+  octx.clearRect(0, 0, w, h)
+  octx.fillStyle = '#ffffff'
+  octx.strokeStyle = '#ffffff'
+  octx.shadowColor = 'rgba(255, 255, 255, 0.9)'
+  octx.shadowBlur = 6 * scale
+  octx.lineCap = 'round'
+  octx.lineWidth = 1.1 * scale
+
+  for (let y = step * 0.6; y < h; y += step) {
+    for (let x = step * 0.6; x < w; x += step) {
+      if (shape === 'Dots') {
+        octx.beginPath()
+        octx.arc(x, y, 1.5 * scale, 0, TAU)
+        octx.fill()
+      } else {
+        octx.beginPath()
+        octx.moveTo(x - arm, y)
+        octx.lineTo(x + arm, y)
+        octx.moveTo(x, y - arm)
+        octx.lineTo(x, y + arm)
+        octx.stroke()
+      }
+    }
+  }
+
+  const image = octx.getImageData(0, 0, w, h)
+  const field = new Float32Array(w * h)
+  for (let i = 0; i < field.length; i += 1) field[i] = image.data[i * 4] / 255
+  return field
+}
 
 export interface HeatSurfaceProps {
   label?: string
   colors?: HeatColors
   shape?: HeatSurfaceShape
   active?: boolean
-  class?: string
 }
 
-const props = withDefaults(
-  defineProps<HeatSurfaceProps>(),
-  {
-    colors: 'Neon',
-    shape: 'Dots',
-    active: false,
-  },
-)
+const props = withDefaults(defineProps<HeatSurfaceProps>(), {
+  colors: 'Neon',
+  shape: 'Dots',
+  active: false,
+})
 
 const rootRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
 let ctx: CanvasRenderingContext2D | null = null
-let frame: number = 0
-let dpr = 1
-let cursor = { x: 0, y: 0 }
-let hovering = false
-let currentShape: HeatSurfaceShape = props.shape
-let fieldCache: { data: Uint8ClampedArray; w: number; h: number } | null = null
+let frame = 0
+let observer: ResizeObserver | null = null
+let scale = 1
 let lut: [number, number, number][] = []
+let field: Float32Array | null = null
+let image: ImageData | null = null
+let power = 0
+let hovering = false
+let cursor = { x: -9999, y: -9999 }
 
 const reducedMotion =
-  typeof window !== 'undefined' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function resize(): void {
   const canvas = canvasRef.value
@@ -249,112 +157,145 @@ function resize(): void {
   if (!canvas || !root || !ctx) return
 
   const rect = root.getBoundingClientRect()
-  const w = Math.max(12, Math.round(rect.width))
-  const h = Math.max(12, Math.round(rect.height))
-  dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = w * dpr
-  canvas.height = h * dpr
-  canvas.style.width = `${w}px`
-  canvas.style.height = `${h}px`
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const cssWidth = Math.max(12, Math.round(rect.width))
+  const cssHeight = Math.max(12, Math.round(rect.height))
+  scale = Math.min(2, window.devicePixelRatio || 1)
 
-  const colors = PALETTES[props.colors]
-  lut = table(colors)
-  const size = Math.min(w, h) * 0.5
-  const off = document.createElement('canvas')
-  off.width = w
-  off.height = h
-  const fieldImage = field(off, currentShape, size, colors)
-  fieldCache = { data: fieldImage.data, w, h }
+  canvas.width = Math.round(cssWidth * scale)
+  canvas.height = Math.round(cssHeight * scale)
+  canvas.style.width = `${cssWidth}px`
+  canvas.style.height = `${cssHeight}px`
+
+  lut = table(PALETTES[props.colors])
+  field = buildField(canvas.width, canvas.height, props.shape, scale)
+  image = null
+
+  if (power > 0) render()
 }
 
-function drawStatic(): void {
+function render(): void {
   const canvas = canvasRef.value
-  if (!canvas || !ctx || !fieldCache) return
-  ctx.clearRect(0, 0, canvas.width, canvas.height)
-  const painted = paint(
-    fieldCache.data,
-    lut,
-    { x: -1000, y: -1000 },
-    fieldCache.w,
-    Math.max(fieldCache.w, fieldCache.h),
-  )
-  ctx.putImageData(new ImageData(painted as Uint8ClampedArray<ArrayBuffer>, fieldCache.w, fieldCache.h), 0, 0)
+  if (!canvas || !ctx || !field) return
+
+  const w = canvas.width
+  const h = canvas.height
+  if (!image || image.width !== w || image.height !== h) image = ctx.createImageData(w, h)
+
+  const data = image.data
+  const radius = Math.max(28, Math.min(w, h) * 0.9)
+  const cx = cursor.x
+  const cy = cursor.y
+
+  for (let py = 0; py < h; py += 1) {
+    const dy = py - cy
+    const rowBase = py * w
+    for (let px = 0; px < w; px += 1) {
+      const index = rowBase + px
+      const strength = field[index]
+      const offset = index * 4
+
+      if (strength < 0.004) {
+        data[offset + 3] = 0
+        continue
+      }
+
+      const dx = px - cx
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      const t = Math.min(1, distance / radius)
+      const reveal = 1 - t * t * (3 - 2 * t)
+      const heat = strength * reveal * power * 1.9
+
+      if (heat < 0.01) {
+        data[offset + 3] = 0
+        continue
+      }
+
+      const cool = 1 - 0.4 * Math.max(0, 1 - distance / (radius * 0.7))
+      const level = Math.max(0, Math.min(1, heat * cool))
+      const color = lut[Math.round(level * 255)]
+      data[offset] = color[0]
+      data[offset + 1] = color[1]
+      data[offset + 2] = color[2]
+      data[offset + 3] = Math.round(Math.min(1, heat * 1.7) * 255)
+    }
+  }
+
+  ctx.putImageData(image, 0, 0)
 }
 
-function onPointerMove(event: PointerEvent): void {
+function step(): void {
+  const target = hovering ? 1 : 0
+  power += (target - power) * 0.18
+  if (Math.abs(target - power) < 0.005) power = target
+
+  render()
+
+  if (power === 0 && target === 0) {
+    frame = 0
+    return
+  }
+  frame = window.requestAnimationFrame(step)
+}
+
+function wake(): void {
+  if (frame) return
+  if (reducedMotion) {
+    power = hovering ? 1 : 0
+    render()
+    return
+  }
+  frame = window.requestAnimationFrame(step)
+}
+
+function track(event: PointerEvent): void {
   const root = rootRef.value
   if (!root) return
   const rect = root.getBoundingClientRect()
-  cursor.x = event.clientX - rect.left
-  cursor.y = event.clientY - rect.top
+  cursor.x = (event.clientX - rect.left) * scale
+  cursor.y = (event.clientY - rect.top) * scale
+}
+
+function onPointerEnter(event: PointerEvent): void {
   hovering = true
-  if (!reducedMotion && !frame) {
-    frame = window.requestAnimationFrame(renderFrame)
-  }
+  track(event)
+  wake()
+}
+
+function onPointerMove(event: PointerEvent): void {
+  hovering = true
+  track(event)
+  wake()
+}
+
+function onPointerDown(event: PointerEvent): void {
+  hovering = true
+  track(event)
+  wake()
 }
 
 function onPointerLeave(): void {
   hovering = false
-  cursor.x = -1000
-  cursor.y = -1000
-  if (!reducedMotion) {
-    if (frame) {
-      window.cancelAnimationFrame(frame)
-      frame = 0
-    }
-    drawStatic()
-  }
-}
-
-function renderFrame(): void {
-  const canvas = canvasRef.value
-  if (!canvas || !ctx || !fieldCache) {
-    frame = 0
-    return
-  }
-  const radius = Math.min(fieldCache.w, fieldCache.h) * 0.5
-  const painted = paint(
-    fieldCache.data,
-    lut,
-    cursor,
-    fieldCache.w,
-    radius,
-  )
-  ctx.putImageData(new ImageData(painted as Uint8ClampedArray<ArrayBuffer>, fieldCache.w, fieldCache.h), 0, 0)
-  if (hovering) {
-    frame = window.requestAnimationFrame(renderFrame)
-  } else {
-    frame = 0
-    drawStatic()
-  }
+  cursor.x = -9999
+  cursor.y = -9999
+  wake()
 }
 
 onMounted(() => {
   const canvas = canvasRef.value
   const root = rootRef.value
   if (!canvas || !root) return
+
   ctx = canvas.getContext('2d')
   if (!ctx) return
 
   resize()
-  const ro = new ResizeObserver(() => resize())
-  ro.observe(root)
+  observer = new ResizeObserver(() => resize())
+  observer.observe(root)
 
+  root.addEventListener('pointerenter', onPointerEnter, { passive: true })
   root.addEventListener('pointermove', onPointerMove, { passive: true })
+  root.addEventListener('pointerdown', onPointerDown, { passive: true })
   root.addEventListener('pointerleave', onPointerLeave)
-  root.addEventListener('pointerdown', () => {
-    hovering = true
-  })
-
-  if (reducedMotion) {
-    drawStatic()
-  } else {
-    drawStatic()
-  }
-
-  // store observer so we can disconnect on unmount
-  ;(root as any).__heatRo = ro
 })
 
 onBeforeUnmount(() => {
@@ -364,13 +305,16 @@ onBeforeUnmount(() => {
   }
   const root = rootRef.value
   if (root) {
+    root.removeEventListener('pointerenter', onPointerEnter)
     root.removeEventListener('pointermove', onPointerMove)
+    root.removeEventListener('pointerdown', onPointerDown)
     root.removeEventListener('pointerleave', onPointerLeave)
-    const ro = (root as any).__heatRo
-    if (ro) ro.disconnect()
   }
+  observer?.disconnect()
+  observer = null
   ctx = null
-  fieldCache = null
+  field = null
+  image = null
   lut = []
 })
 </script>
@@ -393,7 +337,6 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -416,13 +359,9 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 1;
   display: inline-block;
-  color: var(--al-text);
-  font-weight: 600;
+  color: inherit;
+  font-weight: inherit;
   pointer-events: none;
   white-space: nowrap;
-}
-
-.heat-surface--active .heat-surface__label {
-  color: var(--al-accent);
 }
 </style>

@@ -235,7 +235,7 @@ function back(): void {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .table-wrap {
