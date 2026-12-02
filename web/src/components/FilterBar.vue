@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RANGE_PRESETS, type RangePreset } from '../lib/dates'
+import HeatSurface from './HeatSurface.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -36,16 +37,18 @@ function onPublisher(value: string): void {
 
 <template>
   <div class="filter-bar" role="group" aria-label="Report filters">
-    <el-radio-group :model-value="preset" size="small" class="filter-bar__range" @change="onPreset">
-      <el-radio-button
-        v-for="option in RANGE_PRESETS"
-        :key="option.value"
-        :label="option.value"
-        :value="option.value"
-      >
-        {{ option.label }}
-      </el-radio-button>
-    </el-radio-group>
+    <HeatSurface class="filter-bar__heat" colors="Neon" shape="Asterisk">
+      <el-radio-group :model-value="preset" size="small" class="filter-bar__range" @change="onPreset">
+        <el-radio-button
+          v-for="option in RANGE_PRESETS"
+          :key="option.value"
+          :label="option.value"
+          :value="option.value"
+        >
+          {{ option.label }}
+        </el-radio-button>
+      </el-radio-group>
+    </HeatSurface>
 
     <el-date-picker
       v-if="preset === 'custom'"

@@ -234,11 +234,6 @@ async function download(): Promise<void> {
   font-variant-numeric: tabular-nums;
 }
 
-.table-card {
-  padding: 12px 12px 8px;
-  overflow: hidden;
-}
-
 .table-card__header {
   display: flex;
   align-items: baseline;

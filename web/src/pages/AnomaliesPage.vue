@@ -153,11 +153,6 @@ watch(filters, () => void load(), { deep: true })
   background: linear-gradient(180deg, #131923 0%, #11161d 100%);
 }
 
-.table-card {
-  padding: 12px 12px 8px;
-  overflow: hidden;
-}
-
 .table-card__header {
   display: flex;
   align-items: baseline;

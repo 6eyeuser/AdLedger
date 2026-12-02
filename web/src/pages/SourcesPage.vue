@@ -317,11 +317,6 @@ onBeforeUnmount(() => {
   color: var(--al-muted-dim);
 }
 
-.table-card {
-  padding: 12px 12px 8px;
-  overflow: hidden;
-}
-
 .table-card__header {
   display: flex;
   align-items: baseline;

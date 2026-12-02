@@ -129,11 +129,12 @@ const rows = computed(() =>
         v-for="option in MODELS"
         :key="option.value"
         type="button"
-        class="model-card"
-        :class="{ 'model-card--active': shop.model === option.value }"
+        class="model-card glass-card"
+        :class="{ 'model-card--active': shop.model === option.value, 'glass-active': shop.model === option.value }"
         :aria-pressed="shop.model === option.value"
         @click="select(option.value)"
       >
+        <HeatSurface :label="option.label" :active="shop.model === option.value" colors="Neon" shape="Asterisk" />
         <span class="model-card__head">
           <span class="model-card__name">{{ option.label }}</span>
           <span class="model-card__arrow" aria-hidden="true">→</span>
@@ -275,22 +276,70 @@ const rows = computed(() =>
 }
 
 .model-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
   text-align: left;
   padding: 11px 12px;
+  overflow: hidden;
   border-radius: 10px;
-  border: 1px solid var(--al-border-solid);
-  background: var(--al-surface);
+  border: 1px solid rgba(194, 224, 255, 0.10);
+  background: linear-gradient(155deg, rgba(22, 29, 41, 0.72) 0%, rgba(13, 17, 24, 0.64) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.35);
   color: var(--al-muted);
   cursor: pointer;
-  transition: border-color var(--al-motion), box-shadow var(--al-motion), background-color var(--al-motion);
+  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+}
+
+.model-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(51, 153, 255, 0.11),
+    rgba(255, 255, 255, 0.03) 45%,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+  z-index: 0;
+}
+
+.model-card:hover::before {
+  opacity: 1;
 }
 
 .model-card:hover {
-  background: var(--al-surface-raised);
-  border-color: #2f3a48;
+  border-color: rgba(51, 153, 255, 0.38);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.model-card--active {
+  background: rgba(51, 153, 255, 0.14) linear-gradient(180deg, rgba(51, 153, 255, 0.1) 0%, rgba(51, 153, 255, 0.03) 100%);
+  border-color: var(--al-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 0 0 1px rgba(51, 153, 255, 0.4),
+    0 0 22px rgba(51, 153, 255, 0.16);
+}
+
+.model-card--active::before {
+  opacity: 0;
+}
+
+.model-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .model-card--active {
@@ -412,11 +461,9 @@ const rows = computed(() =>
 }
 
 .table-card {
-  padding: 12px 12px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow: hidden;
   min-width: 0;
 }
 
