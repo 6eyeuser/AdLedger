@@ -17,6 +17,7 @@ import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
 import HeatSurface from './HeatSurface.vue'
+import ShapeGrid from './ShapeGrid.vue'
 
 type Role = AppUser['role']
 type NavItem = { to: string; label: string; icon: unknown; roles: Role[] }
