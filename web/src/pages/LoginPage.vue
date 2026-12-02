@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import HeatSurface from '../components/HeatSurface.vue'
+import ShapeGrid from '../components/ShapeGrid.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -269,7 +271,7 @@ onBeforeUnmount(() => {
             :aria-pressed="activeRole === option.role"
             @click="fill(option)"
           >
-            {{ option.role }}
+            <HeatSurface :label="option.role" :active="activeRole === option.role" colors="Neon" shape="Asterisk" />
           </button>
         </div>
 
@@ -307,7 +309,7 @@ onBeforeUnmount(() => {
             :loading="auth.loading"
             class="login__submit"
           >
-            Sign in
+            <HeatSurface label="Sign in" colors="Neon" shape="Dots" />
           </el-button>
 
           <p v-if="mockMode" class="login__meta">
@@ -319,7 +321,22 @@ onBeforeUnmount(() => {
 
     <!-- Right: matrix showcase -->
     <section ref="stageRef" class="login__showcase" aria-hidden="true">
-      <canvas ref="canvasRef" class="login__canvas" />
+      <!-- interactive ShapeGrid behind the floating cards -->
+      <div class="login__grid-wrap">
+        <ShapeGrid
+          shape="square"
+          direction="diagonal"
+          :line-color="'#2a2734'"
+          :hover-color="'#ffffff'"
+          :hover-fill-color="'#ffffff'"
+          :fill-opacity="0.15"
+          :cell-size="40"
+          :speed="0.5"
+          :tilt-x="0"
+          :tilt-y="0"
+          :rainbow="false"
+        />
+      </div>
 
       <div class="showcase__grid">
         <article class="showcase__card showcase__card--chart">
@@ -395,11 +412,6 @@ onBeforeUnmount(() => {
           </ul>
         </article>
 
-        <div class="showcase__strip">
-          <span class="showcase__chip">SQL Server RLS</span>
-          <span class="showcase__chip">5 attribution models</span>
-          <span class="showcase__chip">Real-time anomaly detection</span>
-        </div>
       </div>
     </section>
   </main>
@@ -491,6 +503,8 @@ onBeforeUnmount(() => {
 }
 
 .login__role {
+  position: relative;
+  overflow: hidden;
   padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -499,13 +513,31 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--al-motion), border-color var(--al-motion), color var(--al-motion),
-    box-shadow var(--al-motion);
+  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+}
+
+.login__role::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(51, 153, 255, 0.12),
+    rgba(255, 255, 255, 0.03) 45%,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.login__role:hover::before {
+  opacity: 1;
 }
 
 .login__role:hover {
-  color: var(--al-text);
-  background: var(--al-surface-hover);
+  border-color: rgba(51, 153, 255, 0.38);
+  transform: translateY(-1px);
 }
 
 .login__role--active {
@@ -513,6 +545,24 @@ onBeforeUnmount(() => {
   border-color: var(--al-accent);
   color: var(--al-accent);
   box-shadow: 0 0 0 1px rgba(51, 153, 255, 0.25);
+}
+
+.login__role--active::before {
+  opacity: 0;
+}
+
+.login__role .heat-control {
+  position: absolute;
+  inset: 0;
+}
+
+.login__role .heat-control__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
 }
 
 .login__fields {
@@ -549,6 +599,7 @@ onBeforeUnmount(() => {
 }
 
 .login__submit {
+  position: relative;
   width: 100%;
   margin-top: 10px;
   height: 42px;
@@ -556,10 +607,24 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: 0.01em;
   box-shadow: 0 6px 18px rgba(0, 127, 255, 0.22);
+  overflow: hidden;
 }
 
 .login__submit:hover {
   box-shadow: 0 8px 22px rgba(51, 153, 255, 0.3);
+}
+
+.login__submit .heat-control {
+  position: absolute;
+  inset: 0;
+}
+
+.login__submit .heat-control__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .login__meta {
@@ -575,6 +640,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--al-canvas-deep);
   border-left: 1px solid var(--al-border-solid);
+}
+
+.login__grid-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .login__showcase::before {
@@ -597,6 +668,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 1;
 }
 
 .showcase__card {
@@ -606,9 +678,48 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: rgba(17, 22, 29, 0.9);
-  border: 1px solid rgba(194, 224, 255, 0.12);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(155deg, rgba(22, 29, 41, 0.78) 0%, rgba(13, 17, 24, 0.70) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  border: 1px solid rgba(194, 224, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 48px rgba(0, 0, 0, 0.5);
+  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+  overflow: hidden;
+}
+
+.showcase__card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(51, 153, 255, 0.10),
+    rgba(255, 255, 255, 0.02) 45%,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.showcase__card:hover::before {
+  opacity: 1;
+}
+
+.showcase__card:hover {
+  border-color: rgba(51, 153, 255, 0.34);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 24px 52px rgba(0, 0, 0, 0.55);
+}
+
+.showcase__card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .showcase__card--chart {
@@ -787,31 +898,8 @@ onBeforeUnmount(() => {
   }
 }
 
-.showcase__strip {
-  position: absolute;
-  left: 9%;
-  right: 9%;
-  bottom: 7%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  animation: card-in 520ms ease-out 320ms both;
-}
-
-.showcase__chip {
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--al-muted);
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(194, 224, 255, 0.12);
-  background: rgba(17, 22, 29, 0.82);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .showcase__card,
-  .showcase__strip,
   .showcase__line,
   .showcase__area,
   .showcase__fill,
