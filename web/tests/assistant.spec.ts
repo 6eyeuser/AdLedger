@@ -6,10 +6,12 @@ describe('mock assistant parser', () => {
     const response = answerQuestion('Top 3 campaigns by spend in the last 30 days')
     expect(response.status).toBe('ok')
     if (response.status !== 'ok') return
-    expect(response.spec.dimension).toBe('campaign')
-    expect(response.spec.metrics).toEqual(['spend'])
-    expect(response.spec.limit).toBe(3)
-    expect(response.spec.sort.dir).toBe('desc')
+    const spec = response.spec!
+    expect(spec).toBeTruthy()
+    expect(spec.dimension).toBe('campaign')
+    expect(spec.metrics).toEqual(['spend'])
+    expect(spec.limit).toBe(3)
+    expect(spec.sort.dir).toBe('desc')
     expect(response.rows.length).toBeLessThanOrEqual(3)
     expect(response.columns).toEqual(['Campaign', 'spend'])
   })
@@ -18,7 +20,9 @@ describe('mock assistant parser', () => {
     const response = answerQuestion('Top 2 campaigns')
     expect(response.status).toBe('ok')
     if (response.status !== 'ok') return
-    expect(response.spec.metrics).toEqual(['spend'])
+    const spec = response.spec!
+    expect(spec).toBeTruthy()
+    expect(spec.metrics).toEqual(['spend'])
     expect(response.interpretation).toContain('no metric was given, so I used spend')
   })
 
@@ -26,8 +30,10 @@ describe('mock assistant parser', () => {
     const response = answerQuestion('Daily revenue for the last 14 days')
     expect(response.status).toBe('ok')
     if (response.status !== 'ok') return
-    expect(response.spec.dimension).toBe('date')
-    expect(response.spec.metrics).toEqual(['revenue'])
+    const spec = response.spec!
+    expect(spec).toBeTruthy()
+    expect(spec.dimension).toBe('date')
+    expect(spec.metrics).toEqual(['revenue'])
     expect(response.rows.length).toBe(14)
   })
 
@@ -45,7 +51,9 @@ describe('mock assistant parser', () => {
     const response = answerQuestion('Top 500 campaigns by spend')
     expect(response.status).toBe('ok')
     if (response.status !== 'ok') return
-    expect(response.spec.limit).toBeLessThanOrEqual(50)
-    expect(response.spec.metrics.length).toBeLessThanOrEqual(5)
+    const spec = response.spec!
+    expect(spec).toBeTruthy()
+    expect(spec.limit).toBeLessThanOrEqual(50)
+    expect(spec.metrics.length).toBeLessThanOrEqual(5)
   })
 })

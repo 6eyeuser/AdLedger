@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using AdLedger.Api.Auth;
 using AdLedger.Api.Health;
@@ -88,6 +88,8 @@ builder.Services.AddScoped<CampaignRepository>();
 builder.Services.AddScoped<IngestionRepository>();
 builder.Services.AddScoped<IngestionRunner>();
 builder.Services.AddScoped<ReportRepository>();
+builder.Services.AddScoped<GroqAssistantClient>();
+builder.Services.AddScoped<AssistantSqlExecutor>();
 
 var redisConnection = builder.Configuration.GetConnectionString("Redis")
     ?? Environment.GetEnvironmentVariable("REDIS_CONNECTION");
