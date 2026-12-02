@@ -256,7 +256,47 @@ function useExample(example: string): void {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: linear-gradient(180deg, #131923 0%, #11161d 100%);
+  background: linear-gradient(155deg, rgba(22, 29, 41, 0.78) 0%, rgba(13, 17, 24, 0.70) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  border: 1px solid rgba(194, 224, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  border-radius: var(--al-radius-card);
+  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
+}
+
+.ask-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(51, 153, 255, 0.11),
+    rgba(255, 255, 255, 0.03) 45%,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.ask-card:hover::before {
+  opacity: 1;
+}
+
+.ask-card:hover {
+  border-color: rgba(51, 153, 255, 0.38);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.ask-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .ask-card__label {
@@ -342,11 +382,6 @@ function useExample(example: string): void {
 
 .result-card--idle {
   padding: 6px 16px;
-}
-
-.table-card {
-  padding: 12px 12px 8px;
-  overflow: hidden;
 }
 
 .table-card__header {
