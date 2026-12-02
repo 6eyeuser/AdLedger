@@ -226,20 +226,6 @@ button {
   z-index: 1;
 }
 
-/* heat cursor labels */
-.heat {
-  position: relative;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.heat-canvas {
-  display: block;
-}
-
 .al-title {
   font-size: 22px;
   line-height: 30px;

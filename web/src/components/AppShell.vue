@@ -16,7 +16,6 @@ import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
 import type { AppUser } from '../api/types'
 import LiveBadge from './LiveBadge.vue'
-import HeatSurface from './HeatSurface.vue'
 import Galaxy from './Galaxy.vue'
 
 type Role = AppUser['role']
@@ -139,7 +138,7 @@ async function signOut(): Promise<void> {
         </div>
       </div>
 
-      <nav class="sidebar__nav">
+      <nav class="sidebar__nav" v-specular>
         <div v-for="(group, gi) in visibleGroups" :key="group.label" class="nav-group">
           <!-- section header -->
           <div class="nav-group__header">
@@ -156,11 +155,10 @@ async function signOut(): Promise<void> {
               :class="{ 'sidebar__link--active': isActive(item.to) }"
               :aria-current="isActive(item.to) ? 'page' : undefined"
             >
-              <!-- Bencho thermal heat-map cursor effect on sidebar options -->
-              <HeatSurface :label="item.label" colors="Neon" shape="Asterisk" />
               <span class="sidebar__link-icon" aria-hidden="true">
                 <el-icon :size="15"><component :is="item.icon" /></el-icon>
               </span>
+              <span class="sidebar__link-label">{{ item.label }}</span>
             </RouterLink>
           </div>
         </div>
@@ -345,25 +343,50 @@ async function signOut(): Promise<void> {
   gap: 12px;
   padding: 9px 12px;
   border-radius: 8px;
-  color: var(--al-muted);
+  border: 1px solid rgba(194, 224, 255, 0.08);
+  background: rgba(17, 22, 29, 0.55);
+  color: #c7d2e0;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: border-color var(--al-motion), transform var(--al-motion), box-shadow var(--al-motion);
   isolation: isolate;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
+}
+
+/* Liquid-glass specular sheen tracked through --mx / --my. */
+.sidebar__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    140px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.14),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
 }
 
 .sidebar__link:hover {
-  border-color: rgba(51, 153, 255, 0.38);
-  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(51, 153, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  border-color: rgba(51, 153, 255, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 8px 24px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 16px rgba(0, 127, 255, 0.16);
+  color: #ffffff;
+}
+
+.sidebar__link:hover::after {
+  opacity: 1;
 }
 
 .sidebar__link--active {
   background: rgba(51, 153, 255, 0.14);
-  color: var(--al-accent);
+  color: #ffffff;
   font-weight: 600;
   border-color: rgba(51, 153, 255, 0.4);
   box-shadow:
@@ -398,20 +421,16 @@ async function signOut(): Promise<void> {
   color: #66b2ff;
 }
 
-.sidebar__link .heat-surface {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.sidebar__link :deep(.heat-surface__label) {
-  position: absolute;
-  left: 38px;
-  top: 50%;
-  transform: translateY(-50%);
+.sidebar__link-label {
+  position: relative;
+  z-index: 1;
   color: inherit;
   font-size: 13px;
   font-weight: 500;
+}
+
+.sidebar__link--active .sidebar__link-label {
+  font-weight: 600;
 }
 
 .sidebar__footer {

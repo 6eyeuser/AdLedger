@@ -6,7 +6,8 @@ declare global {
   }
 }
 
-const CARD_SELECTOR = '.glass-card, .al-card, .table-card, .chart-card, .kpi, .panel, .source-card, .ask-card, .result-card, .settings__form, .settings__table, .login__showcase .showcase__card'
+const CARD_SELECTOR =
+  '.glass-card, .al-card, .table-card, .chart-card, .kpi, .panel, .source-card, .ask-card, .result-card, .settings__form, .settings__table, .login__showcase .showcase__card, .sidebar__link, .login__role, .login__submit, .filter-bar__range'
 
 /**
  * v-specular — lightweight delegated cursor tracker that updates
