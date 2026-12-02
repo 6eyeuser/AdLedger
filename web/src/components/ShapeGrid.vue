@@ -102,6 +102,8 @@ function resize(): void {
       hue += 18
     }
   }
+
+  if (reducedMotion) frame = requestAnimationFrame(draw)
 }
 
 function draw(now: number): void {
@@ -174,7 +176,7 @@ function draw(now: number): void {
     }
   }
 
-  frame = requestAnimationFrame(draw)
+  if (!reducedMotion) frame = requestAnimationFrame(draw)
 }
 
 function hexToRgb(hex: string): string {
@@ -209,23 +211,21 @@ onMounted(() => {
   observer = new ResizeObserver(() => resize())
   observer.observe(canvas)
 
-  canvas.addEventListener('pointermove', onPointerMove, { passive: true })
-  canvas.addEventListener('pointerleave', onPointerLeave)
+  window.addEventListener('pointermove', onPointerMove, { passive: true })
+  window.addEventListener('blur', onPointerLeave)
   canvas.addEventListener('pointerdown', () => {
     pointer.active = true
   })
 
-  if (!reducedMotion) frame = requestAnimationFrame(draw)
+  // Paint a single static frame; the loop stops itself under reduced motion.
+  frame = requestAnimationFrame(draw)
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   frame = 0
-  const canvas = canvasRef.value
-  if (canvas) {
-    canvas.removeEventListener('pointermove', onPointerMove)
-    canvas.removeEventListener('pointerleave', onPointerLeave)
-  }
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('blur', onPointerLeave)
   observer?.disconnect()
   observer = null
   ctx = null
